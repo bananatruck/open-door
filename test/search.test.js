@@ -47,6 +47,13 @@ test("parseQuery recognizes several ways to say no ID", () => {
   assert.equal(parseQuery("what ID do I need").filters.noId, undefined);
 });
 
+test("parseQuery reads the Spanish way to say I have no ID", () => {
+  for (const text of ["Necesito comida el sábado, no tengo identificación", "no tengo ID", "No tengo papeles", "no tengo documentos"]) {
+    assert.equal(parseQuery(text).filters.noId, true, text);
+  }
+  assert.equal(parseQuery("tengo identificación").filters.noId, undefined);
+});
+
 test("weekday uses the directory's time zone", () => {
   const instant = new Date("2026-12-06T05:30:00Z"); // Saturday 21:30 in Los Angeles, Sunday in UTC
   assert.equal(weekday(instant, "America/Los_Angeles"), "sat");

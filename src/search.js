@@ -62,7 +62,7 @@ const LANGUAGE_WORDS = /** @type {Record<string, string[]>} */ ({
 
 const NO_ID = [
   /\b(?:without|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
-  /\bsin\s+(?:identificacion|id|papeles|documentos)\b/,
+  /\b(?:sin|no tengo)\s+(?:identificacion|id|papeles|documentos)\b/,
 ];
 
 /**
