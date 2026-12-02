@@ -379,7 +379,7 @@ async function main() {
       await nightKit.fill("#s0-sat-close", "12:00");
       await nightKit.waitForFunction(() => /overlaps/.test(document.querySelector("#problems")?.textContent ?? ""));
       const overlap = await nightKit.locator("#problems a").first();
-      check(nightNote === "closes Saturday morning" && /^Ready/.test(nightReady) && /Service 1, Saturday overlaps another opening/.test(await overlap.innerText()) && await overlap.getAttribute("href") === "#s0-sat-open",
+      check(nightNote === "closes Saturday morning" && /^Ready/.test(nightReady) && /Service 1, Saturday: overlaps another opening that day, or a night that runs on from the day before\./.test(await overlap.innerText()) && await overlap.getAttribute("href") === "#s0-sat-open",
         `${label}: the kit takes a night as a closing time before the opening time, says it closes the next morning, publishes it either side of midnight, and points an overlap at its box`);
       await nightKit.close();
 

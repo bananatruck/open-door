@@ -247,6 +247,7 @@ function friendly(problem) {
   if (problem.path.endsWith(".id_required")) return "answer whether people need to show ID.";
   if (problem.path.endsWith(".languages")) return "tick at least one language.";
   if (/\.services\[\d+\]\.hours$/.test(problem.path) && problem.message.startsWith("must list")) return "fill in at least one day's opening and closing time.";
+  if (problem.message === "overlaps another opening on the same day.") return "overlaps another opening that day, or a night that runs on from the day before.";
   if (problem.path === "$.org.id" && !value("org-name").trim() && !value("org-id").trim()) return "made from the name, so fill in the name first.";
   if (problem.path === "$.org.id" && !value("org-id").trim()) return "the name has no letters a to z or digits to make an id from, so type a short id, such as food-bank.";
   return "";
