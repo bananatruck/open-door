@@ -331,3 +331,9 @@ test("isn't, won't, ni, nada and no sea are negatives too, so none of them is se
   assert.deepEqual(parseQuery("comida que no sea los lunes").filters, { category: "food" });
   assert.deepEqual(parseQuery("I'll be there Monday").filters, { day: "mon" }, "be and there without a negative change nothing");
 });
+
+test("ahora, like now, is used as open now and not also reported as a time that was not searched", () => {
+  const parsed = parseQuery("¿Hay algún albergue abierto ahora?");
+  assert.deepEqual(parsed.filters, { category: "shelter", day: "now" });
+  assert.deepEqual(parsed.unread, []);
+});

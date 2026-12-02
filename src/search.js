@@ -120,7 +120,7 @@ const NEGATED_THROUGH = new Set([
 /** Stands for clause punctuation in the text parseQuery reads, so a negative does not reach past it. */
 const CLAUSE = "|";
 /** Times the search cannot filter by, since it lists every opening on a day. */
-const TIME_WORDS = ["morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
+const TIME_WORDS = ["morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "tarde", "noche"];
 /** Why a word or field was not used, by code. The page shows each in its own language by this code. */
 export const REASONS = Object.freeze({
   negated: "said with a negative, so it is not used as a filter",
