@@ -65,6 +65,14 @@ test("a closing time of midnight, which a time field gives as 00:00, is publishe
   assert.deepEqual(validateFacts(doc).problems, []);
 });
 
+test("a day entered as 00:00 to 00:00 is published as open all day, 00:00 to 24:00", () => {
+  const f = form();
+  f.services[0].days.sun = { open: "00:00", close: "00:00" };
+  const doc = factsFromForm(f);
+  assert.deepEqual(doc.services[0].hours.find((h) => h.day === "sun"), { day: "sun", open: "00:00", close: "24:00" });
+  assert.deepEqual(validateFacts(doc).problems, []);
+});
+
 test("the download has the site's files and a README that names the network file", async () => {
   const doc = factsFromForm(form());
   const result = validateFacts(doc);
