@@ -132,6 +132,7 @@ async function show(args) {
   node.classList.add("highlight");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  announce(`Showing ${target.service_name} at ${target.org_name}.`);
   return { ok: true, shown: `${target.service_name} at ${target.org_name}` };
 }
 

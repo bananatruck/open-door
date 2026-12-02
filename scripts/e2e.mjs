@@ -178,6 +178,15 @@ async function main() {
       check(JSON.stringify(cards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the agent's search put the same two cards on the page`);
       check(/The assistant searched for Food, Saturday, Spanish, No ID needed/.test(await page.locator("#results .summary").innerText()), `${label}: the cards say the assistant searched, and for what`);
       check(await page.locator("#results .card.highlight").count() === 1, `${label}: website_show_service highlighted one card`);
+      const ring = await page.evaluate(() => {
+        const rgb = (/** @type {string} */ c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+        const lum = (/** @type {number[]} */ c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
+        const ringColor = lum(rgb(getComputedStyle(card).boxShadow));
+        const around = lum(rgb(getComputedStyle(/** @type {Element} */ (document.querySelector("#results-panel"))).backgroundColor));
+        return { ratio: (Math.max(ringColor, around) + 0.05) / (Math.min(ringColor, around) + 0.05), status: document.querySelector("#results-status")?.textContent };
+      });
+      check(ring.ratio >= 3 && ring.status === "Showing Grocery pantry at Linden Street Pantry.", `${label}: the highlighted card stands out at 3:1 or more and is announced (${ring.ratio.toFixed(2)}:1, "${ring.status}")`);
       await page.emulateMedia({ reducedMotion: "reduce" });
       const still = await page.evaluate(async () => {
         window.scrollTo(0, 0);
