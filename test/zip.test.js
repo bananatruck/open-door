@@ -44,6 +44,33 @@ test("the system unzip reads every file back unchanged, including UTF-8 names an
   }
 });
 
+test("an independent reader finds every name, size and CRC as written, including an empty file and non-ASCII names", { skip: !hasPython() && "python3 is not installed" }, () => {
+  const files = [
+    { name: "empty.txt", data: "" },
+    { name: "niños/señal.json", data: "{\"ok\": true}\n" },
+    { name: "中文.txt", data: "食物" },
+  ];
+  const zip = makeZip(files, new Date("2026-12-01T12:00:00Z"));
+  // Python's zipfile reads the central directory and testzip() checks every entry's CRC-32 against its data.
+  const script = "import io, json, sys, zipfile\nz = zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\nprint(json.dumps({'bad': z.testzip(), 'entries': [[i.filename, i.file_size, i.compress_size, i.CRC, i.flag_bits] for i in z.infolist()]}))";
+  const out = JSON.parse(execFileSync("python3", ["-I", "-c", script], { input: zip, encoding: "utf8" }));
+  assert.equal(out.bad, null, "every CRC matches its data");
+  const encoder = new TextEncoder();
+  assert.deepEqual(out.entries, files.map((f) => {
+    const data = encoder.encode(f.data);
+    return [f.name, data.length, data.length, crc32(data), 0x0800];
+  }));
+});
+
+function hasPython() {
+  try {
+    execFileSync("python3", ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function hasUnzip() {
   try {
     execFileSync("unzip", ["-v"], { stdio: "ignore" });
