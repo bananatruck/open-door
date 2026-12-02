@@ -7,6 +7,11 @@
 // - the help desk boots the runtime from its manifest, the no-model form finds the right services,
 //   and the scripted mock runs the whole chat flow: three partner networks on the other origin, the
 //   find_services action and its cards, and show_service's highlight;
+// - an overnight shelter (two openings either side of midnight) is open now at 02:00 and shows as one night;
+// - the help desk in Spanish: the switch sets the page's language, the form, cards, summary and
+//   not-used reasons are in Spanish, nothing of the page's own text is left in English, axe passes,
+//   and the choice is kept on reload;
+// - the kit takes a night as a closing time before the opening time, and a second opening on a day;
 // - axe finds no WCAG 2 A or AA violation on this project's own markup, focus is visible, and every
 //   form control has a name;
 // - an organization page works on its own;
@@ -183,6 +188,32 @@ async function main() {
         `${label}: without its directory the help desk says so, and searching reports it instead of throwing (${JSON.stringify({ lostErrors, agentAnswer })})`);
       await lost.close();
 
+      // An overnight shelter, published as two openings a night, at 02:00 on a Saturday on the organization's clock.
+      const night = await context.newPage();
+      await night.clock.setFixedTime(new Date("2026-12-05T10:00:00Z"));
+      await night.route(`${ORGS}riverside-commons/services.json`, async (route) => {
+        const facts = await (await route.fetch()).json();
+        facts.services.push({
+          id: "night-beds", name: "Night beds", category: "shelter", description: "", eligibility: "", notes: "", languages: ["en"], id_required: false, cost: "free",
+          hours: [{ day: "fri", open: "20:00", close: "24:00" }, { day: "sat", open: "00:00", close: "06:00" }, { day: "sat", open: "20:00", close: "24:00" }, { day: "sun", open: "00:00", close: "06:00" }],
+        });
+        await route.fulfill({ json: facts });
+      });
+      await night.goto(HUB);
+      await night.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      await night.selectOption("#f-category", "shelter");
+      await night.selectOption("#f-day", "now");
+      await night.click("#search button[type=submit]");
+      await night.waitForSelector("#results .card");
+      const nowHours = await night.locator("#results .card .hours li").allInnerTexts();
+      await night.selectOption("#f-day", "sat");
+      await night.click("#search button[type=submit]");
+      await night.waitForFunction(() => document.querySelectorAll("#results .card .hours li").length === 2);
+      const satHours = await night.locator("#results .card .hours li").allInnerTexts();
+      check(JSON.stringify(nowHours) === JSON.stringify(["Friday 20:00 to Saturday 06:00"]) && JSON.stringify(satHours) === JSON.stringify(["Friday 20:00 to Saturday 06:00", "Saturday 20:00 to Sunday 06:00"]),
+        `${label}: at 02:00 an overnight shelter is open now as one night, and Saturday lists both nights it touches (${JSON.stringify({ nowHours, satHours })})`);
+      await night.close();
+
       await page.selectOption("#f-category", "food");
       await page.selectOption("#f-day", "sat");
       await page.selectOption("#f-language", "es");
@@ -197,6 +228,53 @@ async function main() {
       await page.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food, but not Spanish, on saturday or sunday" }));
       const unused = await page.locator("#results .unused").innerText();
       check(/Not used: "spanish" \(said with a negative/.test(unused) && /Not used: "sunday" \(only one day/.test(unused), `${label}: the page says which words of a request the search did not use`);
+      // The same page in Spanish: the switch sets the page's language, every text of the page's own changes,
+      // the search reads Spanish, the choice is kept on reload for the visit, and English comes back.
+      const es = await context.newPage();
+      await es.goto(HUB);
+      await es.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      const highlights = await es.evaluate(async () => {
+        const desk = /** @type {any} */ (window).openDoor;
+        await desk.find({ query: "food" });
+        await desk.show({});
+        await desk.find({ query: "food" });
+        return document.querySelectorAll(".card.highlight").length;
+      });
+      await es.getByRole("button", { name: "Español" }).click();
+      const highlightsAfter = await es.locator(".card.highlight").count();
+      check(highlights === 0 && highlightsAfter === 0, `${label}: a new search clears the highlight, and switching language does not bring it back (${highlights}, ${highlightsAfter})`);
+      await es.selectOption("#f-category", "food");
+      await es.selectOption("#f-day", "sat");
+      await es.selectOption("#f-language", "es");
+      await es.check("#f-noid");
+      await es.click("#search button[type=submit]");
+      await es.waitForSelector("#results .card");
+      const esCards = await es.locator("#results .card h3").allInnerTexts();
+      const esSummary = await es.locator("#results .summary").innerText();
+      const esCard = await es.locator("#results .card").first().innerText();
+      check(await es.evaluate(() => document.documentElement.lang) === "es" && JSON.stringify(esCards) === JSON.stringify(formCards)
+        && esSummary === "Usted buscó: Comida, Sábado, Español, No piden identificación. 2 de 9 servicios coinciden."
+        && /Sábado de 09:00 a 12:00/.test(esCard) && /Idiomas: inglés, español/.test(esCard) && /No piden identificación/.test(esCard) && /Publicado por la organización/.test(esCard),
+        `${label}: in Spanish the form finds the same services and the summary and cards are in Spanish (${JSON.stringify({ esSummary, esCard })})`);
+      const untranslated = await es.evaluate(() => [...document.querySelectorAll("[data-i18n]")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null || n.tagName === "OPTION")
+        .map((n) => n.textContent ?? "").filter((text) => /\b(the|and|your|search|services|organization)\b/i.test(text) && !/services\.json|find_services/.test(text)));
+      check(untranslated.length === 0, `${label}: no text of the page's own is left in English in Spanish (${JSON.stringify(untranslated)})`);
+      await es.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "comida, pero no en español, el sábado o el domingo" }));
+      const esUnused = await es.locator("#results .unused").innerText();
+      check(/No usado: "espanol" \(lo dijo en negativo/.test(esUnused) && /No usado: "domingo" \(se busca un solo día/.test(esUnused),
+        `${label}: in Spanish the page says which words were not used, and why (${JSON.stringify(esUnused)})`);
+      const esWidth = await es.evaluate(() => document.documentElement.scrollWidth);
+      check(esWidth <= viewport.width, `${label}: the Spanish page has no horizontal scrolling (${esWidth}px wide)`);
+      await axe(es, `${label} help desk in Spanish`);
+      await es.reload();
+      await es.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      const kept = await es.evaluate(() => [document.documentElement.lang, document.querySelector("#results-heading")?.textContent, document.querySelector(".lang-switch [aria-pressed=true]")?.textContent]);
+      await es.getByRole("button", { name: "English" }).click();
+      const back = await es.evaluate(() => [document.documentElement.lang, document.querySelector("#results-heading")?.textContent]);
+      check(JSON.stringify(kept) === JSON.stringify(["es", "Servicios", "Español"]) && JSON.stringify(back) === JSON.stringify(["en", "Services"]),
+        `${label}: the language is kept on reload for the visit, and English comes back (${JSON.stringify({ kept, back })})`);
+      await es.close();
+
       await page.reload();
       await page.waitForSelector("#ns-input");
       await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
@@ -222,16 +300,31 @@ async function main() {
         return { ratio: (Math.max(ringColor, around) + 0.05) / (Math.min(ringColor, around) + 0.05), status: document.querySelector("#results-status")?.textContent };
       });
       check(ring.ratio >= 3 && ring.status === "Showing Grocery pantry at Linden Street Pantry.", `${label}: the highlighted card stands out at 3:1 or more and is announced (${ring.ratio.toFixed(2)}:1, "${ring.status}")`);
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      const still = await page.evaluate(async () => {
-        window.scrollTo(0, 0);
-        await /** @type {any} */ (window).openDoor.show({});
+      // Headless Chromium may finish a smooth scroll at once, so the scroll behaviour show_service asks for is recorded too.
+      const scrollAsked = () => page.evaluate(async () => {
+        /** @type {unknown[]} */
+        const asked = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (/** @type {any} */ options) {
+          asked.push(options?.behavior);
+          return original.call(this, options);
+        };
+        try {
+          window.scrollTo(0, 0);
+          await /** @type {any} */ (window).openDoor.show({});
+        } finally {
+          Element.prototype.scrollIntoView = original;
+        }
         const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
         const box = card.getBoundingClientRect();
-        return { inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
+        return { asked, inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
       });
-      check(still.inView && still.transition === "0s", `${label}: with reduced motion, show_service jumps to the card and nothing animates (${JSON.stringify(still)})`);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const still = await scrollAsked();
       await page.emulateMedia({ reducedMotion: null });
+      const moving = await scrollAsked();
+      check(still.inView && still.transition === "0s" && JSON.stringify(still.asked) === JSON.stringify(["auto"]) && JSON.stringify(moving.asked) === JSON.stringify(["smooth"]),
+        `${label}: with reduced motion, show_service jumps to the card and nothing animates, and without it the scroll is smooth (${JSON.stringify({ still, moving })})`);
       check(await page.locator("#results .card .source a").first().getAttribute("href") === `${ORGS}linden-street-pantry/services.json`, `${label}: each card links the organization's own services.json`);
       if (SHOTS) {
         await page.locator("#results-panel").scrollIntoViewIfNeeded();
@@ -284,6 +377,46 @@ async function main() {
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.inputValue("#org-website") === "", `${label}: the example replaces every organization field, so no earlier entry ends up in it`);
+      const readyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(readyWidth <= viewport.width, `${label}: the kit with its file list showing has no horizontal scrolling (${readyWidth}px wide)`);
+      // A night shelter's hours, entered as a closing time earlier than the opening time.
+      const nightKit = await context.newPage();
+      await nightKit.goto(`${HUB}kit/`);
+      await nightKit.click("#example");
+      await nightKit.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      await nightKit.fill("#s0-fri-open", "20:00");
+      await nightKit.fill("#s0-fri-close", "06:00");
+      await nightKit.waitForFunction(() => /"day": "sat",\s*"open": "00:00",\s*"close": "06:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      const nightNote = await nightKit.locator("#s0-fri-night").innerText();
+      const nightReady = await nightKit.locator("#check").innerText();
+      await nightKit.fill("#s0-sat-open", "05:00");
+      await nightKit.fill("#s0-sat-close", "12:00");
+      await nightKit.waitForFunction(() => /overlaps/.test(document.querySelector("#problems")?.textContent ?? ""));
+      const overlap = await nightKit.locator("#problems a").first();
+      check(nightNote === "closes Saturday morning" && /^Ready/.test(nightReady) && /Service 1, Saturday: overlaps another opening that day, or a night that runs on from the day before\./.test(await overlap.innerText()) && await overlap.getAttribute("href") === "#s0-sat-open",
+        `${label}: the kit takes a night as a closing time before the opening time, says it closes the next morning, publishes it either side of midnight, and points an overlap at its box`);
+      await nightKit.close();
+
+      // A pantry open 9 to 12 and 4 to 7 on Saturday: the second opening's boxes appear when asked for.
+      const twoKit = await context.newPage();
+      await twoKit.goto(`${HUB}kit/`);
+      await twoKit.click("#example");
+      await twoKit.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      const hiddenBefore = await twoKit.locator("#s0-sat-open2").isHidden();
+      await twoKit.getByLabel("Some days have a second opening").check();
+      await twoKit.fill("#s0-sat-open", "09:00");
+      await twoKit.fill("#s0-sat-close", "12:00");
+      await twoKit.getByLabel("Saturday opens again").fill("16:00");
+      await twoKit.getByLabel("Saturday closes again").fill("19:00");
+      await twoKit.waitForFunction(() => /"day": "sat",\s*"open": "16:00",\s*"close": "19:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      const twoReady = await twoKit.locator("#check").innerText();
+      const twoNamed = (await unnamedControls(twoKit, "#kit-form")).length;
+      const twoWidth = await twoKit.evaluate(() => document.documentElement.scrollWidth);
+      await twoKit.getByLabel("Some days have a second opening").uncheck();
+      await twoKit.waitForFunction(() => !/"open": "16:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      check(hiddenBefore && /^Ready/.test(twoReady) && twoNamed === 0 && twoWidth <= viewport.width && await twoKit.locator("#s0-sat-open2").isHidden(),
+        `${label}: the kit takes two openings on one day behind a checkbox, publishes both, and drops the second when the checkbox is cleared (${JSON.stringify({ hiddenBefore, twoReady, twoNamed, twoWidth })})`);
+      await twoKit.close();
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {

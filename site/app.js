@@ -1,8 +1,9 @@
 // The help desk page: loads the directory, renders search results as cards, publishes the facade
 // that site-actions.js exposes to the agent, and boots the agent runtime.
 import { loadDirectory } from "./src/directory.js";
-import { findServices } from "./src/search.js";
-import { CATEGORIES, DAYS, DAY_NAMES, LANGUAGES } from "./src/vocab.js";
+import { REASONS, findServices } from "./src/search.js";
+import { CATEGORIES, COSTS, DAYS, LANGUAGES } from "./src/vocab.js";
+import { LANGS, translate } from "./i18n.js";
 
 /**
  * @typedef {import("./src/search.js").Site} Site
@@ -17,6 +18,30 @@ let sites = [];
 let timeZone = "America/Los_Angeles";
 /** @type {Result[]} */
 let lastResults = [];
+
+/** The page's language, kept for the visit (this tab) so a reload or the next page keeps it. */
+const LANG_KEY = "open-door-lang";
+let lang = (() => {
+  try {
+    const saved = sessionStorage.getItem(LANG_KEY);
+    return saved && LANGS.includes(saved) ? saved : "en";
+  } catch {
+    return "en";
+  }
+})();
+/** @param {string} key @param {Record<string, string | number>} [vars] */
+const t = (key, vars) => translate(lang, key, vars);
+/** @param {string} text */
+const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** What the page shows, kept so a change of language can show it again in the other language. */
+/** @type {{ out: SearchOutput, by: "agent" | "form" } | null} */
+let lastSearch = null;
+/** @type {import("./src/directory.js").Directory | null} */
+let lastDirectory = null;
+/** @type {{ key: string, vars?: Record<string, string | number> }} */
+let resultsMessage = { key: "loading" };
+let assistantKey = "assistant_connecting";
+let lastShown = "";
 
 /**
  * Find an element that this page's HTML always contains.
@@ -44,29 +69,77 @@ function el(tag, text = "", attrs = {}) {
   return node;
 }
 
-/** @param {HTMLSelectElement} select @param {Record<string, string>} options */
+/** Refill a select after its first, empty option, keeping the chosen value. @param {HTMLSelectElement} select @param {Record<string, string>} options */
 function fillSelect(select, options) {
+  const chosen = select.value;
+  while (select.options.length > 1) select.remove(1);
   for (const [value, label] of Object.entries(options)) select.append(new Option(label, value));
+  select.value = chosen;
+}
+
+/** Cost keys by the label a result carries. */
+const COST_KEYS = /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(COSTS).map(([key, label]) => [label, key])));
+
+/** @param {string} key */
+const dayName = (key) => t(`day_${key}`);
+
+/**
+ * The label of an applied filter in the page's language, from its filter and value.
+ * @param {import("./src/search.js").Applied} a
+ */
+function filterLabel(a) {
+  if (a.filter === "category") return t(`cat_${a.value}`);
+  if (a.filter === "language") return cap(t(`lang_${a.value}`));
+  if (a.filter === "no_id") return t("no_id");
+  if (a.value === "now") return t("open_now");
+  if (a.relative && a.days_by_zone) {
+    const which = t(a.relative);
+    if (a.days_by_zone.length > 1) {
+      const days = a.days_by_zone.map((d) => t("day_in_zones", { day: dayName(d.day), zones: d.zones.join(t("and")) })).join(", ");
+      return t("relative_split", { which, days });
+    }
+    return cap(t("relative_day", { day: dayName(String(a.value)), which: t(`${a.relative}_lower`), zone: timeZone }));
+  }
+  return cap(dayName(String(a.value)));
+}
+
+/** @param {string} from */
+function fromText(from) {
+  const words = /^your words: "(.*)"$/.exec(from);
+  if (words) return t("from_words", { words: words[1] });
+  const field = /^the (\w+) field$/.exec(from);
+  return field ? t("from_field", { field: field[1] }) : from;
+}
+
+/** @param {import("./src/search.js").Ignored} i */
+function reasonText(i) {
+  const code = Object.entries(REASONS).find(([, text]) => text === i.reason)?.[0];
+  if (code) return t(`reason_${code}`);
+  return /^not a known /.test(i.reason) ? t("reason_unknown", { field: i.field }) : i.reason;
 }
 
 /** @param {Result} r */
 function card(r) {
   const article = el("article", "", { class: "card", id: `card-${r.org_id}--${r.service_id}`, tabindex: "-1" });
   const head = el("div", "", { class: "card-head" });
-  head.append(el("h3", r.service_name), el("span", r.category_label, { class: "tag" }));
+  head.append(el("h3", r.service_name), el("span", t(`cat_${r.category}`), { class: "tag" }));
   article.append(head, el("p", r.org_name, { class: "org" }));
-  const hours = el("ul", "", { class: "hours", "aria-label": "Opening hours" });
-  for (const h of r.hours) hours.append(el("li", `${h.day_label} ${h.open} to ${h.close}`));
+  const hours = el("ul", "", { class: "hours", "aria-label": t("hours_label") });
+  for (const h of r.hours) {
+    const vars = { day: dayName(h.day), open: h.open, close: h.close, close_day: h.close_day ? dayName(h.close_day) : "" };
+    hours.append(el("li", cap(t(h.close_day ? "hours_night" : "hours", vars))));
+  }
   article.append(hours);
   const facts = el("ul", "", { class: "facts" });
+  const codes = Object.entries(LANGUAGES).filter(([, name]) => r.languages.includes(name)).map(([code]) => code);
   facts.append(
-    el("li", r.id_required ? "ID needed" : "No ID needed", { class: r.id_required ? "id-yes" : "id-no" }),
-    el("li", `Languages: ${r.languages.join(", ")}`),
-    el("li", r.cost),
+    el("li", r.id_required ? t("id_needed") : t("no_id"), { class: r.id_required ? "id-yes" : "id-no" }),
+    el("li", t("languages", { list: codes.map((c) => t(`lang_${c}`)).join(", ") })),
+    el("li", t(`cost_${COST_KEYS[r.cost] ?? ""}`)),
   );
   article.append(facts);
-  if (r.eligibility) article.append(el("p", `Who can come: ${r.eligibility}`));
-  if (r.notes) article.append(el("p", `Notes: ${r.notes}`));
+  if (r.eligibility) article.append(el("p", t("who_can_come", { text: r.eligibility })));
+  if (r.notes) article.append(el("p", t("notes", { text: r.notes })));
   const contact = el("p", r.address, { class: "contact" });
   if (r.phone) {
     contact.append(" | ");
@@ -74,8 +147,8 @@ function card(r) {
   }
   article.append(contact);
   const source = el("p", "", { class: "source" });
-  source.append("Published by the organization, updated ", el("time", r.updated, { datetime: r.updated }), ": ");
-  source.append(el("a", "services.json", { href: r.source }), " | ", el("a", "its own site", { href: new URL("./", r.source).href }));
+  source.append(t("published"), el("time", r.updated, { datetime: r.updated }), ": ");
+  source.append(el("a", "services.json", { href: r.source }), " | ", el("a", t("its_own_site"), { href: new URL("./", r.source).href }));
   article.append(source);
   return article;
 }
@@ -94,38 +167,43 @@ function render(out, by) {
   const box = $("#results", HTMLElement);
   box.replaceChildren();
   const summary = el("p", "", { class: "summary" });
-  const who = by === "agent" ? "The assistant searched" : "You searched";
-  const filters = out.interpreted.map((a) => a.label).join(", ") || "no filters";
-  summary.textContent = `${who} for ${filters}: ${out.results.length} of ${out.total_services} services match.`;
+  const who = by === "agent" ? t("searched_agent") : t("searched_form");
+  const filters = out.interpreted.map(filterLabel).join(", ") || t("no_filters");
+  summary.textContent = t("summary", { who, filters, count: out.results.length, total: out.total_services });
   box.append(summary);
   if (out.interpreted.length) {
-    const how = el("ul", "", { class: "applied", "aria-label": "Filters applied" });
-    for (const a of out.interpreted) how.append(el("li", `${a.label}, from ${a.from}`));
+    const how = el("ul", "", { class: "applied", "aria-label": t("filters_applied") });
+    for (const a of out.interpreted) how.append(el("li", t("applied", { label: filterLabel(a), from: fromText(a.from) })));
     box.append(how);
   }
   if (out.ignored.length) {
-    const unused = el("ul", "", { class: "unused", "aria-label": "Not used in this search" });
-    for (const i of out.ignored) unused.append(el("li", `Not used: "${i.value}" (${i.field === "query" ? "" : `the ${i.field} field, `}${i.reason})`));
+    const unused = el("ul", "", { class: "unused", "aria-label": t("not_used_list") });
+    for (const i of out.ignored) unused.append(el("li", t(i.field === "query" ? "not_used" : "not_used_field", { value: i.value, field: i.field, reason: reasonText(i) })));
     box.append(unused);
   }
   for (const r of out.results) box.append(card(r));
   if (!out.results.length) {
-    box.append(el("p", "Nothing matches every filter.", { class: "empty" }));
-    for (const c of out.closest) box.append(el("p", `Without "${c.label}": ${c.count} ${c.count === 1 ? "service" : "services"}.`, { class: "closest" }));
+    box.append(el("p", t("nothing"), { class: "empty" }));
+    for (const c of out.closest) {
+      const applied = out.interpreted.find((a) => a.filter === c.without);
+      box.append(el("p", t(c.count === 1 ? "without_one" : "without_other", { label: applied ? filterLabel(applied) : c.label, count: c.count }), { class: "closest" }));
+    }
   }
-  box.append(el("p", out.note, { class: "note" }));
-  announce(out.results.length ? summary.textContent : `${summary.textContent} Nothing matches every filter.`);
+  box.append(el("p", t("note") + (sites.some((s) => s.facts.org.sample) ? t("note_sample") : ""), { class: "note" }));
+  announce(out.results.length ? summary.textContent : `${summary.textContent} ${t("nothing")}`);
 }
 
 /** @param {object} args @param {"agent" | "form"} by */
 async function find(args, by) {
   const failure = await ready;
   if (failure) {
-    announce(failure);
+    announce(t(resultsMessage.key, resultsMessage.vars));
     return { ok: false, reason: `${failure} There is nothing to search.` };
   }
   const out = findServices(sites, args, { timeZone });
   lastResults = out.results;
+  lastSearch = { out, by };
+  lastShown = "";
   render(out, by);
   return out;
 }
@@ -142,7 +220,8 @@ async function show(args) {
   node.classList.add("highlight");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-  announce(`Showing ${target.service_name} at ${target.org_name}.`);
+  lastShown = node.id;
+  announce(t("showing", { service: target.service_name, org: target.org_name }));
   return { ok: true, shown: `${target.service_name} at ${target.org_name}` };
 }
 
@@ -153,24 +232,69 @@ function renderOrgs(directory) {
   for (const s of directory.sites) {
     const item = el("li");
     item.append(el("a", s.facts.org.name, { href: new URL("./", s.source).href }));
-    item.append(` - ${s.facts.services.length} services, updated ${s.facts.updated} - `);
+    item.append(t("org_line", { count: s.facts.services.length, date: s.facts.updated }));
     item.append(el("a", "services.json", { href: s.source }));
     list.append(item);
   }
   const skipped = $("#skipped", HTMLElement);
   skipped.replaceChildren();
   if (directory.skipped.length) {
-    skipped.append(el("p", "Skipped, so the help desk never uses them:"));
+    skipped.append(el("p", t("skipped")));
     const ul = el("ul");
-    for (const s of directory.skipped) ul.append(el("li", `${s.url}: ${s.reason}`));
+    for (const s of directory.skipped) ul.append(el("li", `${s.url}: ${skipText(s.reason)}`));
     skipped.append(ul);
   }
 }
 
+/** A skipped site's reason in the page's language; the details stay as the site or the validator gave them. @param {string} reason */
+function skipText(reason) {
+  /** @type {Array<[RegExp, (m: RegExpExecArray) => string]>} */
+  const forms = [
+    [/^the site address must be https/, () => t("skip_address")],
+    [/^services\.json does not validate: (.*)$/s, (m) => t("skip_invalid", { detail: m[1] })],
+    [/^services\.json could not be read: (.*)$/s, (m) => t("skip_unreadable", { detail: m[1] })],
+    [/^its organization id (\S+) is already listed/, (m) => t("skip_duplicate", { id: m[1] })],
+  ];
+  for (const [pattern, text] of forms) {
+    const m = pattern.exec(reason);
+    if (m) return text(m);
+  }
+  return reason;
+}
+
+function fillSelects() {
+  fillSelect($("#f-category", HTMLSelectElement), Object.fromEntries(Object.keys(CATEGORIES).map((k) => [k, t(`cat_${k}`)])));
+  fillSelect($("#f-day", HTMLSelectElement), { now: t("open_now"), today: t("today"), tomorrow: t("tomorrow"), ...Object.fromEntries(DAYS.map((d) => [d, cap(dayName(d))])) });
+  fillSelect($("#f-language", HTMLSelectElement), Object.fromEntries(Object.keys(LANGUAGES).map((k) => [k, cap(t(`lang_${k}`))])));
+}
+
+/** Show the page in the chosen language: its own text, the form, and whatever it shows now. @param {string} next */
+function setLanguage(next) {
+  lang = LANGS.includes(next) ? next : "en";
+  try {
+    sessionStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // Storage can be off; the choice then lasts until the page is left.
+  }
+  document.documentElement.lang = lang;
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.getAttribute("data-i18n") ?? "");
+  for (const node of document.querySelectorAll("[data-i18n-label]")) node.setAttribute("aria-label", t(node.getAttribute("data-i18n-label") ?? ""));
+  $("#assistant-lang", HTMLElement).hidden = !t("assistant_english");
+  for (const button of document.querySelectorAll(".lang-switch button")) button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === lang));
+  fillSelects();
+  $("#assistant-status", HTMLElement).textContent = t(assistantKey);
+  if (lastDirectory) renderOrgs(lastDirectory);
+  if (lastSearch) {
+    render(lastSearch.out, lastSearch.by);
+    if (lastShown) document.getElementById(lastShown)?.classList.add("highlight");
+  } else $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
+}
+
 function setupForm() {
-  fillSelect($("#f-category", HTMLSelectElement), CATEGORIES);
-  fillSelect($("#f-day", HTMLSelectElement), { today: "Today", tomorrow: "Tomorrow", ...Object.fromEntries(DAYS.map((d) => [d, DAY_NAMES[d]])) });
-  fillSelect($("#f-language", HTMLSelectElement), LANGUAGES);
+  for (const button of document.querySelectorAll(".lang-switch button")) {
+    button.addEventListener("click", () => setLanguage(button.getAttribute("data-lang") ?? "en"));
+  }
+  setLanguage(lang);
   const form = $("#search", HTMLFormElement);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -190,10 +314,12 @@ async function loadAll() {
   const directory = await loadDirectory(new URL("directory.json", base).href);
   sites = directory.sites;
   timeZone = directory.info.timezone;
+  lastDirectory = directory;
   $("#desk-name", HTMLElement).textContent = directory.info.name;
   $("#sample-notice", HTMLElement).hidden = !directory.info.sample;
   renderOrgs(directory);
-  $("#results", HTMLElement).replaceChildren(el("p", `${sites.length} organizations loaded. Ask the assistant or search to see services.`, { class: "empty" }));
+  resultsMessage = { key: "loaded", vars: { count: sites.length } };
+  if (!lastSearch) $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
 }
 
 async function bootAssistant() {
@@ -205,13 +331,11 @@ async function bootAssistant() {
     document.querySelector("#ns-msgs")?.setAttribute("tabindex", "0");
     document.querySelector("#ns-msgs")?.setAttribute("aria-label", "Conversation with the assistant");
     const needsKey = !engine.mockLLM && (!engine.byokKey || engine.byokKey === "demo");
-    status.textContent = needsKey
-      ? "The assistant needs your AI provider key. Add it in AI model settings below, or use the search form."
-      : engine.mockLLM
-        ? "Assistant connected, running the runtime's scripted demo model (no AI key): its replies start with (mock). Add your own key in AI model settings for a real model."
-        : "Assistant connected to your AI provider.";
+    assistantKey = needsKey ? "assistant_needs_key" : engine.mockLLM ? "assistant_mock" : "assistant_real";
+    status.textContent = t(assistantKey);
   } catch (error) {
-    status.textContent = "The assistant could not load. The search form still works; it needs no AI.";
+    assistantKey = "assistant_failed";
+    status.textContent = t(assistantKey);
     console.error("Assistant startup failed", error);
   }
 }
@@ -223,9 +347,11 @@ async function bootAssistant() {
 setupForm();
 /** Resolves to "" once the directory is loaded, or to the message saying why it could not be. */
 const ready = loadAll().then(() => "", (error) => {
-  const message = `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}.`;
-  $("#results", HTMLElement).replaceChildren(el("p", message, { class: "empty" }));
-  announce(message);
+  const reason = error instanceof Error ? error.message : String(error);
+  const message = `The directory could not be loaded: ${reason}.`;
+  resultsMessage = { key: "directory_failed", vars: { reason } };
+  $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
+  announce(t(resultsMessage.key, resultsMessage.vars));
   console.warn(message);
   return message;
 });

@@ -104,3 +104,17 @@ test("the hub network names every partner tool in its instructions and passes th
 test("json writes two-space JSON with a final newline, as the upstream builder does", () => {
   assert.equal(json({ a: [1] }), '{\n  "a": [\n    1\n  ]\n}\n');
 });
+
+test("an overnight opening published as two openings reads as one night on the page and in the agent's facts", () => {
+  /** @type {import("../src/schema.js").Facts} */
+  const night = structuredClone(pantry);
+  night.services[0].hours = [
+    { day: "sat", open: "00:00", close: "07:00" }, { day: "fri", open: "21:00", close: "24:00" },
+    { day: "tue", open: "18:00", close: "24:00" }, { day: "sat", open: "09:00", close: "12:00" },
+  ];
+  assert.match(factsText(night), /Tuesday 18:00-24:00; Friday 21:00 to Saturday 07:00; Saturday 09:00-12:00\./);
+  const page = orgPage(night);
+  assert.match(page, /<tr><th scope="row">Friday<\/th><td>21:00 to Saturday 07:00<\/td><\/tr>/);
+  assert.doesNotMatch(page, /Saturday<\/th><td>00:00/, "the morning half is not listed again on its own");
+  assert.match(page, /<tr><th scope="row">Tuesday<\/th><td>18:00 to 24:00<\/td><\/tr>/);
+});

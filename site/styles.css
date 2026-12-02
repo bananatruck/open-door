@@ -26,6 +26,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .masthead, main, footer { max-width: 80rem; margin: 0 auto; padding: 0 1.25rem; }
 .masthead { padding-top: 1.25rem; }
 .brand { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.topline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.lang-switch { display: flex; gap: .4rem; }
+.lang-switch button { margin-top: 0; padding: .35rem .8rem; background: #fff; color: var(--accent); border: 2px solid var(--accent); }
+.lang-switch button:hover { background: var(--accent-soft); }
+.lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; margin: .25rem 0 .5rem; }
 .lede { font-size: 1.1rem; max-width: 48rem; margin: 0 0 .75rem; }
 .notice { display: inline-block; background: #fff4d6; border-left: 4px solid var(--warm); padding: .4rem .75rem; margin: 0 0 1rem; }
@@ -84,6 +89,9 @@ code { background: #eef0f2; border-radius: 4px; padding: 0 .25rem; }
 .hours-grid, .checks { border: 0; padding: 0; margin: 0; }
 .hours-grid > legend, .checks > legend { font-weight: 600; padding: 0; margin-bottom: .3rem; }
 .hours-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; align-items: center; margin-bottom: .3rem; }
+.hours-row .night { grid-column: 2 / -1; font-size: .9rem; color: var(--muted); }
+.hours-row .night:empty { display: none; }
+.hours-row[hidden] { display: none; }
 .checks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .checks > legend { width: 100%; }
 button.secondary { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
@@ -92,7 +100,8 @@ button:disabled { background: #8a96a3; cursor: not-allowed; }
 @media (min-width: 64rem) { .output { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; } }
 .problems { padding-left: 1.2rem; }
 .problems a { color: #b42318; }
-.files { padding-left: 1.2rem; font-size: .92rem; }
+.files { padding-left: 1.2rem; font-size: .92rem; overflow-wrap: anywhere; }
+.output summary { overflow-wrap: anywhere; }
 .output pre { background: #f2f4f6; border-radius: 6px; padding: .5rem; overflow: auto; max-height: 20rem; font-size: .8rem; }
 /* Host-side theming of the runtime's chat: long tool output wraps instead of overflowing. */
 #agent-app .ns-msg { overflow-wrap: anywhere; }

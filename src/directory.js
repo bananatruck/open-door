@@ -40,7 +40,7 @@ export const TIMEOUT_MS = 15000;
  */
 async function fetchJson(url, fetchImpl, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error(`no answer within ${timeoutMs / 1000} seconds`)), timeoutMs);
+  const timer = setTimeout(() => controller.abort(new Error(`not received in full within ${timeoutMs / 1000} seconds`)), timeoutMs);
   let text;
   try {
     const response = await fetchImpl(url, { redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });

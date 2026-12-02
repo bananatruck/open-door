@@ -100,7 +100,7 @@ export async function build() {
   }
 
   // The hub: hand-written page files, generated agent files, the runtime and the directory.
-  for (const file of ["index.html", "styles.css", "app.js", "site-actions.js", "favicon.svg"]) {
+  for (const file of ["index.html", "styles.css", "app.js", "i18n.js", "site-actions.js", "favicon.svg"]) {
     await cp(join(ROOT, "site", file), join(DIST, file));
   }
   // site/src is a symlink to src/ in the repository; dist gets a real copy.
