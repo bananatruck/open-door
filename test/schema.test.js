@@ -100,6 +100,18 @@ test("rejects the other invisible characters too: the Arabic letter mark, line s
   assert.equal(validateFacts(ok).ok, true, "accents, other scripts, emoji with their variation selector and visible spaces pass");
 });
 
+test("a zero-width non-joiner or joiner between two letters, which Persian and Indic scripts need, passes; anywhere else it is rejected", () => {
+  const persian = valid();
+  persian.services[0].notes = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u0646\u0627\u0646";
+  assert.equal(validateFacts(persian).ok, true, "Persian with a non-joiner inside a word");
+  const hindi = valid();
+  hindi.services[0].notes = "\u0915\u094d\u200d\u0937";
+  assert.equal(validateFacts(hindi).ok, true, "Devanagari with a joiner after a virama");
+  for (const notes of ["a\u200c\u200cb", "\u200cab", "ab\u200c", "a \u200c b", "a\u200d\u200bb"]) {
+    assert.ok(problemsAfter((d) => (d.services[0].notes = notes)).includes("$.services[0].notes contains hidden or control characters."), JSON.stringify(notes));
+  }
+});
+
 test("checks phone and website formats", () => {
   assert.ok(problemsAfter((d) => (d.org.phone = "call us")).includes("$.org.phone may hold only digits, spaces and + ( ) . / -."));
   for (const website of ["javascript:alert(1)", "ftp://x.example", "https://user:pw@x.example", "not a url"]) {

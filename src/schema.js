@@ -41,6 +41,11 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // eslint-disable-next-line no-control-regex, no-misleading-character-class
 const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff0-\ufff8]|[\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/u;
 
+// Persian writes many words with a zero-width non-joiner inside them, and Indic scripts use the joiner
+// after a virama, so one of the two between letters (or a letter's mark) and a letter is part of the word.
+// Anywhere else, or two in a row, they are hidden characters like the rest.
+const JOINER_IN_WORD = /(?<=[\p{L}\p{M}])[\u200c\u200d](?=\p{L})/gu;
+
 /**
  * @param {unknown} value
  * @returns {value is Record<string, unknown>}
@@ -78,7 +83,7 @@ export function validateFacts(doc) {
     if (value !== value.trim()) return fail(path, "must not start or end with spaces.");
     if (required && value === "") return fail(path, "is required.");
     if ([...value].length > max) return fail(path, `must be at most ${max} characters.`);
-    if (HIDDEN.test(value)) return fail(path, "contains hidden or control characters.");
+    if (HIDDEN.test(value.replace(JOINER_IN_WORD, ""))) return fail(path, "contains hidden or control characters.");
     if (singleLine && /[\n\t]/.test(value)) return fail(path, "must be one line.");
     // Organization text is published inside the agent network's instructions, where the runtime
     // substitutes {names} and the upstream network builder rejects <placeholders> and TODO markers.
