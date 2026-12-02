@@ -16,6 +16,7 @@
     "serve": "node scripts/serve.mjs",
     "e2e": "node scripts/e2e.mjs",
     "screenshots": "node scripts/e2e.mjs --screenshots",
+    "video": "node scripts/record-demo.mjs",
     "lock-runtime": "node scripts/lock-runtime.mjs",
     "check-upstream": "node scripts/check-upstream.mjs"
   },

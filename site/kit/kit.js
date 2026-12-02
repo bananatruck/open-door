@@ -200,7 +200,7 @@ function fieldFor(path, doc) {
 }
 
 /**
- * Plainer words for the problems a volunteer meets most; every other message is the validator's own.
+ * Plainer words for the problems a volunteer meets most, or "" to show the validator's own message.
  * @param {import("../src/schema.js").Problem} problem
  */
 function friendly(problem) {
@@ -208,8 +208,8 @@ function friendly(problem) {
   if (problem.path.endsWith(".id_required")) return "answer whether people need to show ID.";
   if (problem.path.endsWith(".languages")) return "tick at least one language.";
   if (/\.services\[\d+\]\.hours$/.test(problem.path) && problem.message.startsWith("must list")) return "fill in at least one day's opening and closing time.";
-  if (problem.path === "$.org.id" && !value("org-name").trim() && !value("org-id").trim()) return "is made from the name, so fill in the name.";
-  return problem.message;
+  if (problem.path === "$.org.id" && !value("org-name").trim() && !value("org-id").trim()) return "made from the name, so fill in the name first.";
+  return "";
 }
 
 /** @type {Template | null} */
@@ -232,7 +232,8 @@ function update() {
     for (const problem of result.problems) {
       const field = fieldFor(problem.path, doc);
       document.getElementById(field.id)?.setAttribute("aria-invalid", "true");
-      const link = el("a", `${field.label}: ${friendly(problem)}`, { href: `#${field.id}` });
+      const plain = friendly(problem);
+      const link = el("a", plain ? `${field.label}: ${plain}` : `${field.label} ${problem.message}`, { href: `#${field.id}` });
       link.addEventListener("click", (event) => {
         event.preventDefault();
         document.getElementById(field.id)?.focus();
