@@ -60,6 +60,14 @@ test("interpret resolves today and tomorrow, and says so", () => {
   assert.equal(interpret({ query: "food tomorrow" }, SATURDAY).filters.day, "sun");
 });
 
+test("tomorrow is the next calendar day in the directory's time zone, even on the night clocks spring forward", () => {
+  // Saturday 2026-03-07 at 23:30 in Los Angeles; the clocks jump from 02:00 to 03:00 on Sunday, so 24 hours later is Monday 00:30.
+  const night = { now: new Date("2026-03-08T07:30:00Z"), timeZone: "America/Los_Angeles" };
+  assert.equal(interpret({ query: "food tomorrow" }, night).filters.day, "sun");
+  // Saturday 2026-10-31 at 23:30, the night before the clocks fall back.
+  assert.equal(interpret({ day: "tomorrow" }, { now: new Date("2026-11-01T06:30:00Z"), timeZone: "America/Los_Angeles" }).filters.day, "sun");
+});
+
 test("structured fields win over the query, and unreadable fields are reported, not guessed", () => {
   const out = interpret({ query: "groceries on Saturday", day: "tuesday", category: "pizza", language: "es" }, SATURDAY);
   assert.equal(out.filters.day, "tue");

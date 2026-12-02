@@ -209,8 +209,11 @@ export function interpret(args, clock) {
   }
   const day = pick("day", readDay);
   if (day) {
-    const key = day.value === "today" ? weekday(clock.now, clock.timeZone)
-      : day.value === "tomorrow" ? weekday(new Date(clock.now.getTime() + 864e5), clock.timeZone)
+    // Tomorrow is the next day of the week, not 24 hours later, which lands on the wrong day
+    // on the night the clocks spring forward.
+    const today = weekday(clock.now, clock.timeZone);
+    const key = day.value === "today" ? today
+      : day.value === "tomorrow" ? DAYS[(DAYS.indexOf(today) + 1) % DAYS.length]
         : day.value;
     filters.day = key;
     const relative = day.value === "today" || day.value === "tomorrow" ? ` (${day.value}, in ${clock.timeZone})` : "";
