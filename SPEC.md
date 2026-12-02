@@ -25,8 +25,8 @@ Nobody could open the hackathon pages on 2026-12-01.
 
 | # | Rule | Source |
 | --- | --- | --- |
-| R1 | One entrant may submit several substantially different projects. | `/home/claude/round6/briefs/SHORTLIST.md` line 62 |
-| R2 | The entry is the URL of a public open agentic website that contains a conforming `.json` agent network description, a runtime file that runs the network in the browser, an interface for users or agents, an optional interface to configure LLMs and keys, and agents that interact with the website and optionally with other agentic sites. | `SHORTLIST.md` line 63; `/home/claude/agent-passport/docs/SPEC.md` line 11 |
+| R1 | One entrant may submit several substantially different projects. | the entrant's planning notes (`SHORTLIST.md`) line 62 |
+| R2 | The entry is the URL of a public open agentic website that contains a conforming `.json` agent network description, a runtime file that runs the network in the browser, an interface for users or agents, an optional interface to configure LLMs and keys, and agents that interact with the website and optionally with other agentic sites. | `SHORTLIST.md` line 63; the Agent Passport repository (`docs/SPEC.md`) line 11 |
 | R3 | The site must conform to the "Minimum Viable Specification for a Worldwide Agentic Web" (MVP Profile 0.2, 6 November 2026) in `github.com/cognizant-ai-labs/agentic-web`, as of the start of the Submission Period (2026-11-11 20:00 PT). | `SHORTLIST.md` line 64; `agent-passport/docs/SPEC.md` lines 9-10 |
 | R4 | Agents run in the browser and may use backend services; any LLM is allowed as long as the project is open source. | `SHORTLIST.md` line 64; `agent-passport/docs/SPEC.md` line 16 |
 | R5 | No account is mandatory; bring-your-own-key is allowed; Otari is optional; a free static host such as GitHub Pages serves the public URL. | `SHORTLIST.md` line 65; `agent-passport/docs/SPEC.md` line 17 |
@@ -37,7 +37,7 @@ Nobody could open the hackathon pages on 2026-12-01.
 | R10 | Projects must be new or significantly updated during the period, with an explanation of the update. | `SHORTLIST.md` line 66 |
 | R11 | The rules read on 2026-11-17 do not address AI-written code; only the video voice must not be AI generated. | `SHORTLIST.md` line 67 |
 | R12 | Deadline Jan 11, 2027, 8:00 am PST. | `SHORTLIST.md` line 58 |
-| R13 | The owner registered as a solo entrant. | `/home/claude/round6/briefs/REGISTRATIONS.md` lines 19-33 |
+| R13 | The owner registered as a solo entrant. | the entrant's planning notes (`REGISTRATIONS.md`) lines 19-33 |
 
 The challenge tags (Machine Learning/AI, Web, Social Good) come from the planner's prompt, not from a recorded file.
 The specification text itself was not re-read for this build.
