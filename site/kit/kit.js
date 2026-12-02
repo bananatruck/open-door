@@ -102,12 +102,24 @@ function addService(values = {}) {
   const remove = el("button", `Remove service ${i + 1}`, { type: "button", class: "secondary" });
   remove.addEventListener("click", () => {
     box.remove();
+    renumber();
     update();
     $("#add-service", HTMLButtonElement).focus();
   });
   box.append(remove);
   $("#services", HTMLElement).append(box);
+  renumber();
   setService(p, values);
+}
+
+/** Number the services by their place in the form, as the problem list does, after one is removed. */
+function renumber() {
+  document.querySelectorAll(".service-form").forEach((box, n) => {
+    const legend = box.querySelector(":scope > legend");
+    const remove = box.querySelector(":scope > button.secondary");
+    if (legend) legend.textContent = `Service ${n + 1}`;
+    if (remove) remove.textContent = `Remove service ${n + 1}`;
+  });
 }
 
 /** @param {string} p @param {Partial<ServiceForm>} v */

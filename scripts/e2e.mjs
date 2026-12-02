@@ -236,6 +236,13 @@ async function main() {
       await page.waitForFunction(() => /Organization id: the name has/.test(document.querySelector("#problems")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
       check(/Organization id: the name has no letters a to z or digits to make an id from, so type a short id/.test(await page.locator("#problems").innerText()),
         `${label}: a name in another script asks the volunteer for a short id in plain words`);
+      await page.click("#add-service");
+      await page.click("#add-service");
+      await page.getByRole("button", { name: "Remove service 1", exact: true }).click();
+      const legends = await page.locator(".service-form > legend").allInnerTexts();
+      const removeNames = await page.locator(".service-form > button.secondary").allInnerTexts();
+      check(JSON.stringify(legends) === JSON.stringify(["Service 1", "Service 2"]) && JSON.stringify(removeNames) === JSON.stringify(["Remove service 1", "Remove service 2"]),
+        `${label}: after a service is removed, the services are numbered as the problem list numbers them (${JSON.stringify(legends)})`);
       await page.fill("#org-website", "https://my-real-pantry.example/");
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
