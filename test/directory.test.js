@@ -74,6 +74,28 @@ test("a second site that publishes an organization id already loaded is skipped,
   for (const s of out.skipped) assert.match(s.reason, /organization id linden-street-pantry is already listed/);
 });
 
+test("an unreachable site and a site on another services.json version are skipped with their reasons, and the rest still load", async () => {
+  const other = JSON.parse(pantry);
+  other.version = 2;
+  other.org.id = "other-pantry";
+  const { impl: base } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://down.example/" }, { url: "https://v2.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+    "https://v2.example/services.json": JSON.stringify(other),
+  });
+  /** @type {typeof fetch} */
+  const impl = async (input, init) => {
+    if (String(input).startsWith("https://down.example/")) throw new TypeError("fetch failed");
+    return base(input, init);
+  };
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.sites.map((s) => s.facts.org.id), ["linden-street-pantry"]);
+  assert.deepEqual(out.skipped, [
+    { url: "https://down.example/", reason: "services.json could not be read: fetch failed" },
+    { url: "https://v2.example/", reason: "services.json does not validate: $.version must be 1." },
+  ]);
+});
+
 test("skips a services.json over the size limit", async () => {
   const { impl } = fakeFetch({
     "https://hub.example/directory.json": directory([{ url: "https://a.example/" }]),
