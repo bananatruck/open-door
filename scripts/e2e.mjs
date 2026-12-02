@@ -286,16 +286,31 @@ async function main() {
         return { ratio: (Math.max(ringColor, around) + 0.05) / (Math.min(ringColor, around) + 0.05), status: document.querySelector("#results-status")?.textContent };
       });
       check(ring.ratio >= 3 && ring.status === "Showing Grocery pantry at Linden Street Pantry.", `${label}: the highlighted card stands out at 3:1 or more and is announced (${ring.ratio.toFixed(2)}:1, "${ring.status}")`);
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      const still = await page.evaluate(async () => {
-        window.scrollTo(0, 0);
-        await /** @type {any} */ (window).openDoor.show({});
+      // Headless Chromium may finish a smooth scroll at once, so the scroll behaviour show_service asks for is recorded too.
+      const scrollAsked = () => page.evaluate(async () => {
+        /** @type {unknown[]} */
+        const asked = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (/** @type {any} */ options) {
+          asked.push(options?.behavior);
+          return original.call(this, options);
+        };
+        try {
+          window.scrollTo(0, 0);
+          await /** @type {any} */ (window).openDoor.show({});
+        } finally {
+          Element.prototype.scrollIntoView = original;
+        }
         const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
         const box = card.getBoundingClientRect();
-        return { inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
+        return { asked, inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
       });
-      check(still.inView && still.transition === "0s", `${label}: with reduced motion, show_service jumps to the card and nothing animates (${JSON.stringify(still)})`);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const still = await scrollAsked();
       await page.emulateMedia({ reducedMotion: null });
+      const moving = await scrollAsked();
+      check(still.inView && still.transition === "0s" && JSON.stringify(still.asked) === JSON.stringify(["auto"]) && JSON.stringify(moving.asked) === JSON.stringify(["smooth"]),
+        `${label}: with reduced motion, show_service jumps to the card and nothing animates, and without it the scroll is smooth (${JSON.stringify({ still, moving })})`);
       check(await page.locator("#results .card .source a").first().getAttribute("href") === `${ORGS}linden-street-pantry/services.json`, `${label}: each card links the organization's own services.json`);
       if (SHOTS) {
         await page.locator("#results-panel").scrollIntoViewIfNeeded();
