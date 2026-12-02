@@ -19,7 +19,7 @@ A general chatbot asked "where can I get groceries on Saturday?" has no current 
 
 - **The kit** ([`/kit/`](https://bananatruck.github.io/open-door/kit/)) is one form.
   A volunteer fills in services, opening hours, languages, whether ID is needed, cost and who can come, and downloads a ZIP that is a complete agentic website: a plain page for people, `services.json` for directories, an agent network that any other agentic site can link to, and the unmodified reference runtime.
-  Every problem is listed next to its field before the download is allowed, and the files are previewed as they change.
+  Every problem is listed, with a link that moves to its field and a red border on the field, before the download is allowed, and the files are previewed as they change.
   It runs entirely in the browser and needs no account.
 - **The help desk** (the home page) is itself an agentic website.
   Its agent has two website actions: `find_services` runs plain code over each listed organization's published `services.json` and puts the matching services on the page as cards, each with its source file and the date the organization last updated it; `show_service` scrolls to and highlights one card.
