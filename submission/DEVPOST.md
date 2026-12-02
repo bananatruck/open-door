@@ -61,4 +61,3 @@ javascript, html, css, node.js, open-agentic-web, agentic-web-runtime, playwrigh
 ## AI tools used
 
 This project was built by AI coding agents: Claude (Opus 5.5 agents, with a Fable 5.2 planner), directed by the entrant.
-The entrant's narration in the video is his own voice.
