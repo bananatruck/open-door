@@ -179,6 +179,9 @@ async function bootAssistant() {
   try {
     const { boot } = await import(new URL("runtime/index.js", base).href);
     const { engine } = await boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href });
+    // The runtime's message list scrolls; let keyboard users reach it (the runtime files stay unmodified).
+    document.querySelector("#ns-msgs")?.setAttribute("tabindex", "0");
+    document.querySelector("#ns-msgs")?.setAttribute("aria-label", "Conversation with the assistant");
     const needsKey = !engine.mockLLM && (!engine.byokKey || engine.byokKey === "demo");
     status.textContent = needsKey
       ? "The assistant needs your AI provider key. Add it in AI model settings below, or use the search form."

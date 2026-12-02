@@ -345,6 +345,9 @@ const base = new URL("./", import.meta.url).href;
 try {
   const { boot } = await import("./runtime/index.js");
   const { engine } = await boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href });
+  // The runtime's message list scrolls; let keyboard users reach it (the runtime files stay unmodified).
+  document.querySelector("#ns-msgs")?.setAttribute("tabindex", "0");
+  document.querySelector("#ns-msgs")?.setAttribute("aria-label", "Conversation with the assistant");
   const needsKey = !engine.mockLLM && (!engine.byokKey || engine.byokKey === "demo");
   status.textContent = needsKey
     ? "The assistant needs your AI provider key. Add it in AI model settings below."
@@ -358,7 +361,7 @@ try {
 `;
 
 /** Plain, readable styles for an organization page. */
-export const ORG_CSS = `:root { color-scheme: light; --ink: #1b1f23; --muted: #4a5560; --accent: #0f5132; --line: #c9d1d9; font-family: system-ui, sans-serif; }
+export const ORG_CSS = `:root { color-scheme: light; --ink: #1b1f23; --muted: #4a5560; --accent: #0f5132; --line: #c9d1d9; --ns-primary: #0f5132; --ns-muted: #4a5560; font-family: system-ui, sans-serif; }
 body { margin: 0 auto; max-width: 52rem; padding: 1rem; color: var(--ink); background: #fff; line-height: 1.5; }
 a { color: var(--accent); }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #b35c00; outline-offset: 2px; }
@@ -373,6 +376,7 @@ th, td { text-align: left; padding: .2rem 1rem .2rem 0; border-bottom: 1px solid
 .facts { padding-left: 1.2rem; }
 .assistant { border-top: 2px solid var(--accent); margin-top: 2rem; padding-top: .5rem; }
 .assistant-panels { display: grid; gap: 1rem; }
+#agent-app .ns-msg { overflow-wrap: anywhere; }
 footer { color: var(--muted); font-size: .9rem; margin-top: 2rem; }
 `;
 
@@ -480,7 +484,7 @@ export function hubManifest(directory, peerOrigins) {
         name: HUB_NETWORK,
         front_man: HUB_NETWORK,
         hocon: `./${HUB_NETWORK}.network.json`,
-        description: "Find free food, health care, showers, clothing and classes. Every answer comes from the organization's own published file.",
+        description: "Find free food, health care, showers, clothing and classes. The search reads each organization's own published file.",
         tags: ["agentified-website", "community-services", "open-door"],
         sample_queries: HUB_QUERIES,
       },

@@ -9,6 +9,7 @@
   --bg: #f6f4ef;
   --card: #ffffff;
   --ns-primary: #0f5132;
+  --ns-muted: #4a5560;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
 }
@@ -88,3 +89,5 @@ button:disabled { background: #8a96a3; cursor: not-allowed; }
 .problems a { color: #b42318; }
 .files { padding-left: 1.2rem; font-size: .92rem; }
 .output pre { background: #f2f4f6; border-radius: 6px; padding: .5rem; overflow: auto; max-height: 20rem; font-size: .8rem; }
+/* Host-side theming of the runtime's chat: long tool output wraps instead of overflowing. */
+#agent-app .ns-msg { overflow-wrap: anywhere; }

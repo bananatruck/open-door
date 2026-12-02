@@ -76,19 +76,19 @@ function watch(page) {
 }
 
 /**
- * axe on this project's own markup. The runtime's chat UI (#agent-app) is vendored unmodified, so
- * its findings are listed but do not fail the check.
+ * axe on the whole page, including the runtime's chat UI, which this project themes through the
+ * runtime's CSS variables but does not modify.
  * @param {import("playwright-core").Page} page
  * @param {string} where
  */
 async function axe(page, where) {
   await page.addScriptTag({ content: AXE });
-  const own = await page.evaluate(async () => {
+  const found = await page.evaluate(async () => {
     // @ts-ignore axe is injected above
-    const r = await window.axe.run({ exclude: [["#agent-app"]] }, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
+    const r = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
     return r.violations.map((/** @type {any} */ v) => `${v.id}: ${v.nodes.length} node(s), e.g. ${v.nodes[0]?.target}`);
   });
-  check(own.length === 0, `${where}: axe finds no WCAG 2 A/AA violation in this project's markup${own.length ? `\n  ${own.join("\n  ")}` : ""}`);
+  check(found.length === 0, `${where}: axe finds no WCAG 2 A/AA violation${found.length ? `\n  ${found.join("\n  ")}` : ""}`);
 }
 
 /** @param {import("playwright-core").Page} page @param {string} scope */
