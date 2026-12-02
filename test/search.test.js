@@ -134,6 +134,25 @@ test("the demo question finds exactly the two Saturday food services that need n
   assert.match(out.note, /fictional samples/);
 });
 
+test("today means each organization's own today, in the time zone its hours are published in", () => {
+  /** @param {string} id @param {string} timezone */
+  const site = (id, timezone) => ({
+    source: `https://${id}.example/services.json`,
+    facts: /** @type {import("../src/schema.js").Facts} */ ({
+      version: 1, updated: "2026-12-01", timezone,
+      org: { id, name: id, address: "1 Main Street", phone: "", website: "", sample: true },
+      services: [{
+        id: "meals", name: "Meals", category: "food", description: "", eligibility: "", notes: "", languages: ["en"], id_required: false, cost: "free",
+        hours: [{ day: "sat", open: "09:00", close: "10:00" }, { day: "sun", open: "09:00", close: "10:00" }],
+      }],
+    }),
+  });
+  // Saturday 20:30 in Los Angeles is already Sunday 00:30 in Puerto Rico, the second site's time zone.
+  const now = new Date("2026-12-06T04:30:00Z");
+  const out = findServices([site("west", "America/Los_Angeles"), site("east", "America/Puerto_Rico")], { query: "food today" }, { now, timeZone: "America/Los_Angeles" });
+  assert.deepEqual(out.results.map((r) => [r.org_id, r.hours.map((h) => h.day)]), [["west", ["sat"]], ["east", ["sun"]]]);
+});
+
 test("the no-ID filter removes services that need ID", async () => {
   const sites = await samples();
   assert.deepEqual(findServices(sites, { query: "flu shots" }, SATURDAY).results.map((r) => r.service_id), ["flu-shots", "walk-in-clinic"]);

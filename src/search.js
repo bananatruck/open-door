@@ -8,7 +8,7 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
  * @typedef {import("./schema.js").Facts} Facts
  * @typedef {{ source: string, facts: Facts }} Site
  * @typedef {{ query?: unknown, category?: unknown, day?: unknown, language?: unknown, no_id?: unknown }} SearchArgs
- * @typedef {{ category?: string, day?: string, language?: string, noId?: boolean }} Filters
+ * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, language?: string, noId?: boolean }} Filters
  * @typedef {{ filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string }} Applied
  * @typedef {{ field: string, value: string, reason: string }} Ignored
  * @typedef {{
@@ -194,6 +194,18 @@ export function weekday(now, timeZone) {
 }
 
 /**
+ * The day of the week that today or tomorrow is in a time zone. Tomorrow is the next day of the week,
+ * not 24 hours later, which lands on the wrong day on the nights the clocks change.
+ * @param {"today" | "tomorrow"} which
+ * @param {Date} now
+ * @param {string} timeZone
+ */
+export function relativeDay(which, now, timeZone) {
+  const today = weekday(now, timeZone);
+  return which === "today" ? today : DAYS[(DAYS.indexOf(today) + 1) % DAYS.length];
+}
+
+/**
  * @param {unknown} value
  * @returns {string | null} a category key
  */
@@ -265,13 +277,11 @@ export function interpret(args, clock) {
   }
   const day = pick("day", readDay);
   if (day) {
-    // Tomorrow is the next day of the week, not 24 hours later, which lands on the wrong day
-    // on the night the clocks spring forward.
-    const today = weekday(clock.now, clock.timeZone);
-    const key = day.value === "today" ? today
-      : day.value === "tomorrow" ? DAYS[(DAYS.indexOf(today) + 1) % DAYS.length]
-        : day.value;
+    const isRelative = day.value === "today" || day.value === "tomorrow";
+    const key = isRelative ? relativeDay(/** @type {"today" | "tomorrow"} */ (day.value), clock.now, clock.timeZone) : day.value;
     filters.day = key;
+    // Each organization's today is resolved again in its own time zone when the services are matched.
+    if (isRelative) filters.relative = { day: /** @type {"today" | "tomorrow"} */ (day.value), now: clock.now };
     const relative = day.value === "today" || day.value === "tomorrow" ? ` (${day.value}, in ${clock.timeZone})` : "";
     interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from });
   }
@@ -307,12 +317,13 @@ export function match(sites, filters) {
   /** @type {Array<Result & { first: number }>} */
   const out = [];
   for (const { source, facts } of sites) {
+    const day = filters.relative ? relativeDay(filters.relative.day, filters.relative.now, facts.timezone) : filters.day;
     for (const service of facts.services) {
       if (filters.category && service.category !== filters.category) continue;
       if (filters.language && !service.languages.includes(filters.language)) continue;
       if (filters.noId && service.id_required) continue;
       const hours = service.hours
-        .filter((h) => !filters.day || h.day === filters.day)
+        .filter((h) => !day || h.day === day)
         .slice()
         .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open));
       if (!hours.length) continue;
@@ -360,7 +371,7 @@ export function findServices(sites, args, options = {}) {
   if (!results.length) {
     for (const applied of interpreted) {
       const key = applied.filter === "no_id" ? "noId" : applied.filter;
-      const loosened = { ...filters, [key]: undefined };
+      const loosened = { ...filters, [key]: undefined, ...(key === "day" ? { relative: undefined } : {}) };
       const count = match(sites, loosened).length;
       if (count) closest.push({ without: applied.filter, label: applied.label, count });
     }
