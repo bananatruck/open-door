@@ -97,10 +97,19 @@ function earliest(norm, lists) {
   return best ? [best[0], best[1]] : null;
 }
 
-/** Words that turn the next word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
+/** Words that turn a later word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
 const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "without", "sin", "excepto"]);
-/** Verbs that a negator two words back still applies through: "don't speak Spanish", "no hablo inglés". */
-const NEGATED_VERBS = new Set(["speak", "need", "want", "like", "hablo", "habla", "necesito", "quiero"]);
+/**
+ * Words a negator still applies through, up to four of them: verbs ("don't speak Spanish", "no hablo inglés",
+ * "can't come on Monday", "no puedo ir el lunes") and the small words before a day or a language
+ * ("not on Monday", "no los lunes", "not in Spanish"). A comma or other punctuation ends the reach.
+ */
+const NEGATED_THROUGH = new Set([
+  "speak", "need", "want", "like", "go", "come", "get", "hablo", "habla", "necesito", "quiero", "puedo", "ir", "venir",
+  "on", "in", "at", "the", "a", "an", "any", "el", "la", "los", "las", "en", "un", "una",
+]);
+/** Stands for clause punctuation in the text parseQuery reads, so a negative does not reach past it. */
+const CLAUSE = "|";
 /** Times the search cannot filter by, since it lists every opening on a day. */
 const TIME_WORDS = ["now", "morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
 const NOT_A_TIME = "times of day are not searched; every opening that day is listed";
@@ -123,14 +132,27 @@ function allMatches(norm, lists) {
 }
 
 /**
- * Whether the word starting at index is negated by the one or two words before it.
+ * Whether the word starting at index is negated: a negator comes before it in the same clause, with at
+ * most four words of NEGATED_THROUGH in between.
  * @param {string} norm
  * @param {number} at index of the space before the word
  */
 function negated(norm, at) {
-  const before = norm.slice(0, at).trim().split(" ");
-  const [prev, prev2] = [before.at(-1) ?? "", before.at(-2) ?? ""];
-  return NEGATORS.has(prev) || (NEGATORS.has(prev2) && NEGATED_VERBS.has(prev));
+  const before = norm.slice(0, at).trim().split(" ").reverse();
+  for (const [i, word] of before.entries()) {
+    if (NEGATORS.has(word)) return true;
+    if (i >= 4 || !NEGATED_THROUGH.has(word)) return false;
+  }
+  return false;
+}
+
+/**
+ * normalize, keeping clause punctuation as a CLAUSE token that matches no word.
+ * @param {string} text
+ */
+function normalizeClauses(text) {
+  const clauses = text.split(/[,.;:!?¿¡()]+/).map((clause) => normalize(clause).trim()).filter(Boolean);
+  return ` ${clauses.join(` ${CLAUSE} `)} `;
 }
 
 /**
@@ -141,7 +163,7 @@ function negated(norm, at) {
  * @returns {{ filters: Filters, words: Record<string, string>, unread: Array<{ kind: string, word: string, reason: string }> }}
  */
 export function parseQuery(text) {
-  const norm = normalize(text);
+  const norm = normalizeClauses(text);
   /** @type {Filters} */
   const filters = {};
   /** @type {Record<string, string>} */

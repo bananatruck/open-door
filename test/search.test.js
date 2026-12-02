@@ -182,3 +182,18 @@ test("a site whose organization is not a sample does not get the fictional-sampl
   const real = { ...first, facts: { ...first.facts, org: { ...first.facts.org, sample: false } } };
   assert.doesNotMatch(findServices([real], {}, SATURDAY).note, /fictional/);
 });
+
+test("a negative reaches its word across on, the and other small words, but not across a comma", () => {
+  assert.deepEqual(parseQuery("food, not on Monday").filters, { category: "food" }, "not on Monday is not Monday");
+  assert.deepEqual(parseQuery("comida pero no los lunes").filters, { category: "food" }, "no los lunes is not Monday");
+  assert.deepEqual(parseQuery("not in Spanish").filters, {}, "not in Spanish is not Spanish");
+  assert.deepEqual(parseQuery("I can't come on Monday").filters, {});
+  assert.deepEqual(parseQuery("no puedo ir el lunes").filters, {});
+  for (const text of ["food, not on Monday", "comida pero no los lunes", "I can't come on Monday"]) {
+    assert.ok(parseQuery(text).unread.some((u) => u.kind === "day" && u.reason.startsWith("said with a negative")), text);
+  }
+  assert.deepEqual(parseQuery("No, I need food on Friday").filters, { category: "food", day: "fri" });
+  assert.deepEqual(parseQuery("no, comida el viernes").filters, { category: "food", day: "fri" }, "a no before a comma answers something else");
+  assert.deepEqual(parseQuery("no, comida el viernes").unread, []);
+  assert.deepEqual(parseQuery("not today, tomorrow I need food").filters, { category: "food", day: "tomorrow" });
+});
