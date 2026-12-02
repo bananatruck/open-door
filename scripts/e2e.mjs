@@ -29,6 +29,7 @@ import { serve } from "./serve.mjs";
 const HUB_PORT = 4183;
 const ORGS_PORT = 4184;
 const KIT_PORT = 4185;
+const SAME_PORT = 4186;
 const HUB = `http://127.0.0.1:${HUB_PORT}/open-door/`;
 const ORGS = `http://127.0.0.1:${ORGS_PORT}/`;
 const OUT = join(ROOT, ".cache", "e2e-dist");
@@ -231,6 +232,25 @@ async function main() {
       check(problems.length === 0, `${label}: no console errors or failed requests${problems.length ? `\n  ${problems.join("\n  ")}` : ""}`);
       await context.close();
     }
+
+    // The layout GitHub Pages serves: the organizations under the help desk, on the same origin.
+    const sameOut = join(ROOT, ".cache", "e2e-dist-same-origin");
+    const same = `http://127.0.0.1:${SAME_PORT}/open-door/`;
+    await rm(sameOut, { recursive: true, force: true });
+    execFileSync(process.execPath, [join(ROOT, "scripts/build.mjs")], { env: { ...process.env, OUT_DIR: sameOut, SITE_URL: same, ORGS_URL: "" }, stdio: "ignore" });
+    servers.push(await serve(sameOut, "/open-door/", SAME_PORT));
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const problems = watch(page);
+    await page.goto(same);
+    await page.waitForSelector("#ns-input");
+    await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+    const approved = await ask(page, QUESTION);
+    const chat = await page.locator("#ns-msgs").innerText();
+    check(approved === 0 && ["linden_street_pantry", "eastgate_free_clinic", "riverside_commons"].every((n) => chat.includes(`"network":"${n}"`)), "same origin: the partner networks run without a consent prompt, as the runtime treats them as this site");
+    check((await page.locator("#results .card").count()) === 2, "same origin: the agent's search puts the two cards on the page");
+    check(problems.length === 0, `same origin: no console errors or failed requests${problems.length ? `\n  ${problems.join("\n  ")}` : ""}`);
+    await context.close();
   } finally {
     await browser.close();
     for (const s of servers) /** @type {import("node:http").Server} */ (s).close();
