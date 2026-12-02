@@ -62,6 +62,18 @@ test("loads every valid site and skips the rest with a reason", async () => {
   }
 });
 
+test("a second site that publishes an organization id already loaded is skipped, so no card or card id appears twice", async () => {
+  const { impl } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://a.example/" }, { url: "https://mirror.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+    "https://mirror.example/services.json": pantry,
+  });
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.sites.map((s) => s.source), ["https://a.example/services.json"], "the first listed site wins");
+  assert.deepEqual(out.skipped.map((s) => s.url), ["https://mirror.example/", "https://a.example/"], "skipped sites keep the directory's order");
+  for (const s of out.skipped) assert.match(s.reason, /organization id linden-street-pantry is already listed/);
+});
+
 test("skips a services.json over the size limit", async () => {
   const { impl } = fakeFetch({
     "https://hub.example/directory.json": directory([{ url: "https://a.example/" }]),
