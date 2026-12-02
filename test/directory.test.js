@@ -122,6 +122,20 @@ test("stops reading a services.json that never ends once it passes the size limi
   assert.ok(pulled <= MAX_BYTES / (64 * 1024) + 2, `read ${pulled} chunks`);
 });
 
+test("a site that never answers is skipped after the time limit, and the other sites still load", { timeout: 5000 }, async () => {
+  const { impl: base } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://slow.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+  });
+  /** @type {typeof fetch} */
+  const impl = (input, init) => String(input).startsWith("https://slow.example/")
+    ? new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)))
+    : base(input, init);
+  const out = await loadDirectory("https://hub.example/directory.json", impl, { timeoutMs: 50 });
+  assert.deepEqual(out.sites.map((s) => s.facts.org.id), ["linden-street-pantry"]);
+  assert.deepEqual(out.skipped, [{ url: "https://slow.example/", reason: "services.json could not be read: no answer within 0.05 seconds" }]);
+});
+
 test("rejects a malformed directory", async () => {
   for (const body of ["[]", JSON.stringify({ version: 2, sites: [] }), JSON.stringify({ version: 1, name: "x", timezone: "Nowhere/Land", sites: [] })]) {
     const { impl } = fakeFetch({ "https://hub.example/directory.json": body });

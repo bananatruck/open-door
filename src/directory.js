@@ -29,15 +29,28 @@ export function allowedSiteUrl(value) {
   return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }
 
+/** How long one file may take to arrive, so a site that never answers cannot hold up the help desk. */
+export const TIMEOUT_MS = 15000;
+
 /**
- * Fetch JSON without following redirects or sending credentials, within a size limit.
+ * Fetch JSON without following redirects or sending credentials, within a size and a time limit.
  * @param {string} url
  * @param {typeof fetch} fetchImpl
+ * @param {number} timeoutMs
  */
-async function fetchJson(url, fetchImpl) {
-  const response = await fetchImpl(url, { redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await readLimited(response);
+async function fetchJson(url, fetchImpl, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error(`no answer within ${timeoutMs / 1000} seconds`)), timeoutMs);
+  let text;
+  try {
+    const response = await fetchImpl(url, { redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    text = await readLimited(response);
+  } catch (error) {
+    throw controller.signal.aborted ? controller.signal.reason : error;
+  } finally {
+    clearTimeout(timer);
+  }
   try {
     return JSON.parse(text);
   } catch {
@@ -80,10 +93,11 @@ async function readLimited(response) {
 /**
  * @param {string} directoryUrl
  * @param {typeof fetch} [fetchImpl]
+ * @param {{ timeoutMs?: number }} [options]
  * @returns {Promise<Directory>}
  */
-export async function loadDirectory(directoryUrl, fetchImpl = fetch) {
-  const doc = await fetchJson(directoryUrl, fetchImpl);
+export async function loadDirectory(directoryUrl, fetchImpl = fetch, { timeoutMs = TIMEOUT_MS } = {}) {
+  const doc = await fetchJson(directoryUrl, fetchImpl, timeoutMs);
   if (typeof doc !== "object" || doc === null || doc.version !== 1 || !Array.isArray(doc.sites)) {
     throw new Error("directory.json must be an object with version 1 and a sites list.");
   }
@@ -100,7 +114,7 @@ export async function loadDirectory(directoryUrl, fetchImpl = fetch) {
     }
     const source = new URL("services.json", url).href;
     try {
-      const result = validateFacts(await fetchJson(source, fetchImpl));
+      const result = validateFacts(await fetchJson(source, fetchImpl, timeoutMs));
       if (!result.ok) {
         return { skip: { url, reason: `services.json does not validate: ${result.problems.slice(0, 3).map((p) => `${p.path} ${p.message}`).join("; ")}` } };
       }

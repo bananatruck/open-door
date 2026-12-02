@@ -58,7 +58,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 | --- | --- | --- |
 | `services.json` version 1 | `src/schema.js` | The facts one organization publishes. The validator lists every problem with its path, and rejects hidden characters (bidirectional controls, zero-width characters, Unicode tags) and the `{ } < >` and `TODO` that would break agent instructions. |
 | Search | `src/search.js` | Reads filters from plain words (English and some Spanish) or from fields a model sets, applies them, explains what it applied and where each filter came from, and lists which filter to drop when nothing matches. |
-| Directory | `src/directory.js` | Fetches each site's `services.json` without redirects or credentials, within 256 KiB, and skips any site that does not validate or repeats an organization id already listed, with its reason. |
+| Directory | `src/directory.js` | Fetches each site's `services.json` without redirects or credentials, within 256 KiB and 15 seconds, and skips any site that does not validate or repeats an organization id already listed, with its reason. |
 | Generator | `src/generate.js` | Writes each site's manifest, network, links, discovery files, action bridge, page and action module from the upstream templates' own rules. |
 | Kit | `src/kit.js`, `site/kit/` | Form values to `services.json`, the download's files, and a dependency-free ZIP writer (`src/zip.js`). |
 | Help desk | `site/` | The page, its two website actions (`site-actions.js`) and the runtime boot (`app.js`). |
