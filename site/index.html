@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Open Door - Alder Creek Help Desk</title>
+    <meta name="description" content="Find free food, health care, showers, clothing and classes, answered from each organization's own published facts by an agent that runs in your browser.">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the help desk</a>
+    <header class="masthead">
+      <p class="brand"><img src="./favicon.svg" alt="" width="28" height="28"> Open Door</p>
+      <h1 id="desk-name">Alder Creek Help Desk</h1>
+      <p class="lede">Free food, health care, showers, clothing and classes near you. Every answer comes from what each organization publishes on its own site, with the date it last updated it.</p>
+      <p class="notice" id="sample-notice">Demo directory: the organizations here are fictional samples. Their services are not real.</p>
+    </header>
+
+    <main id="main">
+      <div class="layout">
+        <section id="assistant" class="panel assistant" aria-labelledby="assistant-heading">
+          <h2 id="assistant-heading">Ask in your own words</h2>
+          <p class="hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
+          <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div data-ns-slot="chat"></div>
+            <details class="activity">
+              <summary>What the agents did</summary>
+              <div data-ns-slot="agents"></div>
+            </details>
+            <div data-ns-slot="settings"></div>
+          </div>
+        </section>
+
+        <section id="results-panel" class="panel" aria-labelledby="results-heading">
+          <h2 id="results-heading">Services</h2>
+          <form id="search" class="search" aria-describedby="search-help">
+            <p id="search-help" class="hint">Or search directly. This form uses no AI.</p>
+            <div class="fields">
+              <label>What you need
+                <select name="category" id="f-category"><option value="">Anything</option></select>
+              </label>
+              <label>Day
+                <select name="day" id="f-day"><option value="">Any day</option></select>
+              </label>
+              <label>Language
+                <select name="language" id="f-language"><option value="">Any language</option></select>
+              </label>
+              <label class="check"><input type="checkbox" name="no_id" id="f-noid"> No ID needed</label>
+            </div>
+            <button type="submit">Search</button>
+          </form>
+          <div id="results" aria-live="polite">
+            <p class="empty">Loading the organizations' published services.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="orgs-heading">
+        <h2 id="orgs-heading">Organizations in this directory</h2>
+        <p>Each one is its own agentic website: a page, a <code>services.json</code> file, and an agent network that other sites can link to.</p>
+        <ul id="orgs" class="orgs"></ul>
+        <div id="skipped"></div>
+      </section>
+
+      <section class="panel how" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
+        <ol>
+          <li>A pantry, clinic or drop-in center fills in one form in the <a href="./kit/">Open Door kit</a> and publishes the files it downloads on any free static host.</li>
+          <li>This help desk lists those sites in <a href="./directory.json">directory.json</a>. Its agent calls the page's <code>find_services</code> action, which reads each site's <code>services.json</code> with plain code, so hours and requirements are never made up by a model.</li>
+          <li>For a follow-up about one organization, the agent asks that organization's own published agent, which the runtime loads from its site and runs in your browser.</li>
+        </ol>
+        <p>Without an AI key, the runtime's built-in scripted mock runs the agents and every reply starts with "(mock)". To use a real model, add your own key in AI model settings; it stays in your browser.</p>
+        <p><a class="button" href="./kit/">Publish your organization</a></p>
+      </section>
+    </main>
+
+    <footer>
+      <p><a href="https://github.com/bananatruck/open-door">Source code</a> (MIT). The agent runtime is the open agentic web reference runtime, unmodified, under the Apache License 2.0.</p>
+    </footer>
+  </body>
+</html>

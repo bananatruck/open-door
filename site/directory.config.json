@@ -1,0 +1,6 @@
+{
+  "name": "Alder Creek Help Desk",
+  "timezone": "America/Los_Angeles",
+  "sample": true,
+  "orgs": ["linden-street-pantry", "eastgate-free-clinic", "riverside-commons"]
+}

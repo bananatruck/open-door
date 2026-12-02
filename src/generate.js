@@ -425,7 +425,7 @@ export function hubNetwork(directory, partners, rules) {
   for (const p of partners) labels[p.url] = p.name;
   return {
     metadata: {
-      description: `Finds free services in ${directory.name}: food, health care, showers and laundry, clothing and classes, answered from each organization's own published file.`,
+      description: `${directory.name}: find free food, health care, showers and laundry, clothing and classes, answered from each organization's own published file.`,
       sample_queries: HUB_QUERIES,
     },
     llm_config: { model_name: DEFAULT_MODEL },
@@ -443,7 +443,7 @@ export function hubNetwork(directory, partners, rules) {
       {
         name: HUB_NETWORK,
         function: {
-          description: `Finds free services in ${directory.name} from the organizations' own published files.`,
+          description: `Finds free services listed in ${directory.name}, from the organizations' own published files.`,
           parameters: REQUEST_PARAMETERS,
         },
         instructions: [
@@ -479,7 +479,7 @@ export function hubManifest(directory, peerOrigins) {
         name: HUB_NETWORK,
         front_man: HUB_NETWORK,
         hocon: `./${HUB_NETWORK}.network.json`,
-        description: `Find free food, health care, showers, clothing and classes in ${directory.name}. Answers come from each organization's own published file.`,
+        description: "Find free food, health care, showers, clothing and classes. Every answer comes from the organization's own published file.",
         tags: ["agentified-website", "community-services", "open-door"],
         sample_queries: HUB_QUERIES,
       },
