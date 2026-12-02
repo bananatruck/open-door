@@ -41,15 +41,17 @@ Nobody could open the hackathon pages on 2026-12-01.
 
 The challenge tags (Machine Learning/AI, Web, Social Good) come from the planner's prompt, not from a recorded file.
 The specification text itself was not re-read for this build.
-Conformance is therefore built and tested against the vendored reference runtime, which is the partner's own published implementation: its validator (`validateNetwork`) must accept every network this repository publishes, and its real `Engine` must load and run them in the browser (section 9).
+Conformance is therefore built and tested against the partner's own published code at the pinned commit (section 5): the reference runtime must load and run every network in the browser, its validator (`validateNetwork`) must accept them, the upstream network builder (`build_network.mjs --check`) must find nothing to change in any generated site, and the upstream partner checker (`check_partner.mjs`) must accept every organization site as a partner.
+Those upstream files were read as code and templates, not as hackathon rules.
 
 ## 5. The partner runtime
 
 `site/runtime/` is the browser runtime from `skills/agentify-website/runtime/` of `https://github.com/cognizant-ai-labs/agentic-web` at commit `a39df2b7376ccf4a0dbe1c7dc411d04189838979`, the same commit the first entry uses.
 It was fetched from GitHub on 2026-12-01 and compared byte for byte with the first entry's copy: identical.
 It is unmodified and stays under its Apache License 2.0 (`site/runtime/LICENSE.txt`).
-`runtime.lock.json` records the SHA-256 of every runtime file, and a test fails if any file changes, appears or disappears (the drift check).
-`scripts/check-upstream.mjs` re-fetches the pinned commit and compares it with the vendored copy when the network allows.
+`upstream/agentify-website/` holds the rest of that commit's `skills/agentify-website/` folder, also unmodified: the network builder, the partner checker, the templates whose rules (`grounding_rules`, `peer_rules`, `partner_rules`) every generated network reuses, and the action bridge page.
+`runtime.lock.json` records the SHA-256 of every vendored file, and a test fails if any file changes, appears or disappears (the drift check).
+`scripts/check-upstream.mjs` re-fetches the pinned commit and compares both folders with it byte for byte; CI runs it.
 
 ## 6. User flow
 
@@ -60,13 +62,13 @@ It is unmodified and stays under its Apache License 2.0 (`site/runtime/LICENSE.t
 3. The agent calls the website action `find_services`, which runs deterministic code on the page: it reads each linked organization's published `services.json`, applies the filters (category, day, language, no ID), and returns only the services that match, each with its hours, requirements, languages, address, phone, the URL of the published file and the date the organization last updated it.
 4. The page shows those results as cards at the same moment, so what the person reads on the page comes from the organizations' files, whatever the model writes.
 5. The agent may call `show_service` to scroll to one card and highlight it.
-6. For a follow-up about one organization, the agent calls that organization's own published agent network, which the runtime loads from the organization's site and runs in the person's browser, on the person's model.
-7. Without a key the runtime's built-in scripted mock model runs the same flow and labels every reply "(mock)"; with the person's own key a real model runs it.
+6. For a follow-up about one organization, the agent calls that organization's own published agent network, which the runtime loads from the organization's site and runs in the person's browser, on the person's model; on another origin the runtime first asks the person.
+7. Without a key the runtime's built-in scripted mock runs instead of a model: it calls every tool once in the order the runtime lists them (each organization's network, then `find_services`, then `show_service`) and ends with a reply that starts "(mock summary)"; with the person's own key a real model chooses which tools to call.
 8. The same search is available as a plain form with no model at all.
 
 ### 6.2 A volunteer publishing an organization (the kit)
 
-1. Opens the kit page and fills in a form: name, address, phone, where the site will be hosted, and each service with its category, days and hours, languages, whether ID is needed, cost and eligibility in plain words.
+1. Opens the kit page and fills in a form: name, address, phone, time zone, and each service with its category, one opening per day, languages, whether ID is needed, cost and eligibility in plain words.
 2. Sees the generated files update live and any validation error next to the field it concerns.
 3. Downloads one `.zip`: `index.html` (the organization's facts as plain HTML plus its own agent), `services.json`, `agent-manifest.json`, the network definition, `links.json`, the unmodified runtime with its licence, and a short `README.txt` on how to publish it on any static host.
 4. Sends the site URL to a directory such as the hub, which adds one line to its `directory.json`.
@@ -78,7 +80,8 @@ It is unmodified and stays under its Apache License 2.0 (`site/runtime/LICENSE.t
 - `site/` holds the hub page, the kit page and the vendored runtime.
 - `orgs/` holds the three fictional sample organizations as `services.json` input.
 - `scripts/build.mjs` writes `dist/`: the hub, the kit, and one generated agentic site per sample organization under `dist/orgs/<id>/`, built by the same generator the kit uses.
-- Absolute URLs (the network links and each organization's facts URL) come from `SITE_URL`, which defaults to `https://bananatruck.github.io/open-door/`.
+- The only absolute URLs (the hub's links to organization networks and the directory's site list) come from `SITE_URL` and `ORGS_URL`; `SITE_URL` defaults to `https://bananatruck.github.io/open-door/`, and organization sites contain no absolute URL, so a download works on any host.
+- An organization network answers on its own site through the website action `get_services`, and, when another site runs it as a partner (where it has no website actions), from a copy of the same facts written into its instructions, as the upstream partner model expects.
 
 ## 8. Out of scope
 
@@ -92,16 +95,18 @@ It is unmodified and stays under its Apache License 2.0 (`site/runtime/LICENSE.t
 ## 9. Test plan
 
 - Unit tests (`node --test`): the schema validator (every field, every rejection), time and day handling, the query parser (days, categories, languages, "no ID"), the search (filters, ordering, the explanation of what was applied, the closest relaxation when nothing matches), the generator (every file, absolute URLs, HTML escaping of every field), the ZIP writer (CRC-32 against known values, a round trip through the system `unzip`).
-- Conformance tests: every generated network, and the hub network, passes the vendored runtime's own `validateNetwork` with no errors, and its front agent is the one the manifest names.
-- Drift test: the vendored runtime matches `runtime.lock.json`.
-- Build test: the committed sample sites equal a fresh build.
-- Browser test (`scripts/e2e.mjs`, Chromium from `/opt/pw-browsers/chromium-1243`) on a production build served locally, at 1440 by 900 and 390 by 844: the runtime boots from the published manifest, the scripted mock runs the full flow (website action, result cards, the three linked organization networks), the no-model form gives the same results, the kit generates a site whose download is a valid ZIP, every form control has a label, keyboard focus is visible, and there are no console errors or failed requests.
+- Conformance tests: every generated network, and the hub network, passes the vendored runtime's own `validateNetwork` with no errors, its front agent is the one the manifest names, and it keeps the template's peer rules.
+- Drift test: the vendored files match `runtime.lock.json`.
+- Build test: the build succeeds only when the upstream builder's `--check` finds nothing to change for the hub and every organization.
+- Browser test (`scripts/e2e.mjs`, Chromium from `/opt/pw-browsers/chromium-1243` or Playwright's cache) on production builds served locally, at 1440 by 900 and 390 by 844: the upstream partner checker accepts each organization from the hub's origin; the runtime boots from the published manifest; the scripted mock runs the full flow with the organizations on a second origin (three consent prompts, three partner networks, the website action, its cards and the highlight); the no-model form gives the same results; each organization page works on its own; the kit's example downloads a ZIP that the upstream builder and partner checker accept and whose own assistant answers in the browser; axe finds no WCAG 2 A or AA violation; every form control has a name; keyboard focus is visible; no console errors or failed requests; and the same-origin layout GitHub Pages uses runs the flow without consent prompts.
 
 ## 10. Demo script (under 2 minutes)
 
 1. The hub: what Open Door is, the sample-data notice, and the three organizations.
-2. Ask: "Where can I get groceries on Saturday without ID? I speak Spanish." with no key: the runtime's scripted mock calls `find_services`, the cards appear with source and update date, then the linked organization networks answer from their own published files.
+2. Ask: "Where can I get groceries on Saturday without ID? I speak Spanish." with no key: the runtime's scripted mock runs each linked organization network, then `find_services`, whose two cards appear with source and update date, then `show_service` highlights the first card, and the mock's labelled summary ends the turn.
 3. The same search through the plain form, with no model.
 4. The kit: fill in a new organization, watch the files and the validation update, download the ZIP.
 5. The generated organization page opened on its own: plain facts first, its own agent below.
 6. One line on bring-your-own-key and the source link.
+
+The entrant records the narration in their own voice (R8); the captioned footage in the submission pack is silent.
