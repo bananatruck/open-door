@@ -96,7 +96,7 @@ function addService(values = {}) {
     idq.append(item);
   }
   box.append(idq);
-  box.append(labelled("Cost *", select(`${p}-cost`, COSTS)));
+  box.append(labelled("Cost *", select(`${p}-cost`, COSTS, "Choose one")));
   box.append(labelled("Who can come", el("textarea", "", { id: `${p}-eligibility`, rows: "2", maxlength: "300" })));
   box.append(labelled("Notes, such as what to bring", el("textarea", "", { id: `${p}-notes`, rows: "2", maxlength: "300" })));
   const remove = el("button", `Remove service ${i + 1}`, { type: "button", class: "secondary" });
@@ -205,6 +205,7 @@ function fieldFor(path, doc) {
  */
 function friendly(problem) {
   if (problem.path.endsWith(".category")) return "choose the kind of help.";
+  if (problem.path.endsWith(".cost")) return "choose what it costs.";
   if (problem.path.endsWith(".id_required")) return "answer whether people need to show ID.";
   if (problem.path.endsWith(".languages")) return "tick at least one language.";
   if (/\.services\[\d+\]\.hours$/.test(problem.path) && problem.message.startsWith("must list")) return "fill in at least one day's opening and closing time.";
@@ -339,7 +340,7 @@ function setup() {
   tz.value = zones.includes(local) ? local : zones[0];
   const today = new Date();
   $("#org-updated", HTMLInputElement).value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  addService({ cost: "free" });
+  addService();
   let timer = 0;
   $("#kit-form", HTMLFormElement).addEventListener("input", () => {
     clearTimeout(timer);
@@ -347,7 +348,7 @@ function setup() {
   });
   $("#kit-form", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
   $("#add-service", HTMLButtonElement).addEventListener("click", () => {
-    addService({ cost: "free" });
+    addService();
     update();
     $(`#s${serviceCount - 1}-name`, HTMLInputElement).focus();
   });

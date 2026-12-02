@@ -217,6 +217,8 @@ async function main() {
       await page.goto(`${HUB}kit/`);
       await page.waitForFunction(() => /things? to fix/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.locator("#problems li").count() > 0, `${label}: the empty kit form lists what to fix`);
+      check(await page.inputValue("#s0-cost") === "" && /Service 1, cost: choose what it costs/.test(await page.locator("#problems").innerText()),
+        `${label}: the kit publishes no cost the volunteer did not choose`);
       check((await unnamedControls(page, "#kit-form")).length === 0, `${label}: every kit form control has a name`);
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
