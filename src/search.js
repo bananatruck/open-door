@@ -106,7 +106,7 @@ function earliest(norm, lists) {
 }
 
 /** Words that turn a later word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
-const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "without", "sin", "excepto"]);
+const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "isnt", "arent", "wont", "without", "sin", "excepto", "ni", "nada"]);
 /**
  * Words a negator still applies through, up to four of them: verbs ("don't speak Spanish", "no hablo inglés",
  * "can't come on Monday", "no puedo ir el lunes") and the small words before a day or a language
@@ -114,7 +114,8 @@ const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt
  */
 const NEGATED_THROUGH = new Set([
   "speak", "need", "want", "like", "go", "come", "get", "hablo", "habla", "necesito", "quiero", "puedo", "ir", "venir",
-  "on", "in", "at", "the", "a", "an", "any", "el", "la", "los", "las", "en", "un", "una",
+  "be", "there", "sea", "ser", "estar",
+  "on", "in", "at", "the", "a", "an", "any", "el", "la", "los", "las", "en", "un", "una", "de",
 ]);
 /** Stands for clause punctuation in the text parseQuery reads, so a negative does not reach past it. */
 const CLAUSE = "|";

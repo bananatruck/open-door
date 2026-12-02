@@ -322,3 +322,12 @@ test("this evening, esta noche and esta tarde mean today, and the time of day in
   }
   assert.equal(parseQuery("comida mañana por la noche").filters.day, undefined, "noche alone sets no day");
 });
+
+test("isn't, won't, ni, nada and no sea are negatives too, so none of them is searched as its opposite", () => {
+  assert.deepEqual(parseQuery("food that isn't in Spanish").filters, { category: "food" });
+  assert.deepEqual(parseQuery("I won't be there Monday, food on Tuesday").filters, { category: "food", day: "tue" });
+  assert.deepEqual(parseQuery("ni el lunes ni el martes").filters, {});
+  assert.deepEqual(parseQuery("nada de español").filters, {});
+  assert.deepEqual(parseQuery("comida que no sea los lunes").filters, { category: "food" });
+  assert.deepEqual(parseQuery("I'll be there Monday").filters, { day: "mon" }, "be and there without a negative change nothing");
+});
