@@ -105,6 +105,23 @@ test("skips a services.json over the size limit", async () => {
   assert.match(out.skipped[0].reason, /larger than/);
 });
 
+test("stops reading a services.json that never ends once it passes the size limit", { timeout: 5000 }, async () => {
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulled++;
+      controller.enqueue(new TextEncoder().encode(" ".repeat(64 * 1024)));
+    },
+  });
+  /** @type {typeof fetch} */
+  const impl = async (input) => String(input).endsWith("directory.json")
+    ? new Response(directory([{ url: "https://a.example/" }]))
+    : new Response(endless);
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.match(out.skipped[0].reason, /larger than/);
+  assert.ok(pulled <= MAX_BYTES / (64 * 1024) + 2, `read ${pulled} chunks`);
+});
+
 test("rejects a malformed directory", async () => {
   for (const body of ["[]", JSON.stringify({ version: 2, sites: [] }), JSON.stringify({ version: 1, name: "x", timezone: "Nowhere/Land", sites: [] })]) {
     const { impl } = fakeFetch({ "https://hub.example/directory.json": body });

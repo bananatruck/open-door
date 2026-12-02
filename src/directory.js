@@ -37,13 +37,44 @@ export function allowedSiteUrl(value) {
 async function fetchJson(url, fetchImpl) {
   const response = await fetchImpl(url, { redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await response.text();
-  if (new TextEncoder().encode(text).length > MAX_BYTES) throw new Error(`larger than ${MAX_BYTES} bytes`);
+  const text = await readLimited(response);
   try {
     return JSON.parse(text);
   } catch {
     throw new Error("not valid JSON");
   }
+}
+
+/**
+ * The body as UTF-8 text, read no further than MAX_BYTES, so a huge or endless file is never held whole.
+ * @param {Response} response
+ */
+async function readLimited(response) {
+  const tooLarge = () => new Error(`larger than ${MAX_BYTES} bytes`);
+  if (Number(response.headers.get("content-length")) > MAX_BYTES) throw tooLarge();
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  /** @type {Uint8Array[]} */
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  // The same decoding as Response.text(): UTF-8, with a leading byte order mark removed.
+  return new TextDecoder().decode(bytes);
 }
 
 /**
