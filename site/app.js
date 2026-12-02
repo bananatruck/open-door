@@ -130,7 +130,8 @@ async function show(args) {
   if (!node) return { ok: false, reason: "That card is not on the page." };
   for (const other of document.querySelectorAll(".card.highlight")) other.classList.remove("highlight");
   node.classList.add("highlight");
-  node.scrollIntoView({ behavior: "smooth", block: "center" });
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   return { ok: true, shown: `${target.service_name} at ${target.org_name}` };
 }
 

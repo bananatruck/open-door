@@ -50,6 +50,7 @@ button:hover, .button:hover { background: #0a3d25; }
 .applied { margin: 0 0 .75rem; padding-left: 1.2rem; color: var(--muted); font-size: .9rem; }
 .card { border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: .75rem 1rem; margin: .75rem 0; background: #fff; transition: box-shadow .2s; }
 .card.highlight { box-shadow: 0 0 0 4px #f2c14e; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 .card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
 .card h3 { margin: 0; font-size: 1.15rem; }
 .tag { font-size: .8rem; font-weight: 600; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .1rem .55rem; }

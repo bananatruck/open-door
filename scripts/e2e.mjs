@@ -178,6 +178,16 @@ async function main() {
       check(JSON.stringify(cards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the agent's search put the same two cards on the page`);
       check(/The assistant searched for Food, Saturday, Spanish, No ID needed/.test(await page.locator("#results .summary").innerText()), `${label}: the cards say the assistant searched, and for what`);
       check(await page.locator("#results .card.highlight").count() === 1, `${label}: website_show_service highlighted one card`);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const still = await page.evaluate(async () => {
+        window.scrollTo(0, 0);
+        await /** @type {any} */ (window).openDoor.show({});
+        const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
+        const box = card.getBoundingClientRect();
+        return { inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
+      });
+      check(still.inView && still.transition === "0s", `${label}: with reduced motion, show_service jumps to the card and nothing animates (${JSON.stringify(still)})`);
+      await page.emulateMedia({ reducedMotion: null });
       check(await page.locator("#results .card .source a").first().getAttribute("href") === `${ORGS}linden-street-pantry/services.json`, `${label}: each card links the organization's own services.json`);
       if (SHOTS) {
         await page.locator("#results-panel").scrollIntoViewIfNeeded();
