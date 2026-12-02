@@ -94,7 +94,8 @@ button:disabled { background: #8a96a3; cursor: not-allowed; }
 @media (min-width: 64rem) { .output { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; } }
 .problems { padding-left: 1.2rem; }
 .problems a { color: #b42318; }
-.files { padding-left: 1.2rem; font-size: .92rem; }
+.files { padding-left: 1.2rem; font-size: .92rem; overflow-wrap: anywhere; }
+.output summary { overflow-wrap: anywhere; }
 .output pre { background: #f2f4f6; border-radius: 6px; padding: .5rem; overflow: auto; max-height: 20rem; font-size: .8rem; }
 /* Host-side theming of the runtime's chat: long tool output wraps instead of overflowing. */
 #agent-app .ns-msg { overflow-wrap: anywhere; }

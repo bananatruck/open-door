@@ -310,6 +310,8 @@ async function main() {
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.inputValue("#org-website") === "", `${label}: the example replaces every organization field, so no earlier entry ends up in it`);
+      const readyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(readyWidth <= viewport.width, `${label}: the kit with its file list showing has no horizontal scrolling (${readyWidth}px wide)`);
       // A night shelter's hours, entered as a closing time earlier than the opening time.
       const nightKit = await context.newPage();
       await nightKit.goto(`${HUB}kit/`);
