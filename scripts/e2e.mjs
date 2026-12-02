@@ -228,7 +228,16 @@ async function main() {
       const es = await context.newPage();
       await es.goto(HUB);
       await es.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      const highlights = await es.evaluate(async () => {
+        const desk = /** @type {any} */ (window).openDoor;
+        await desk.find({ query: "food" });
+        await desk.show({});
+        await desk.find({ query: "food" });
+        return document.querySelectorAll(".card.highlight").length;
+      });
       await es.getByRole("button", { name: "Español" }).click();
+      const highlightsAfter = await es.locator(".card.highlight").count();
+      check(highlights === 0 && highlightsAfter === 0, `${label}: a new search clears the highlight, and switching language does not bring it back (${highlights}, ${highlightsAfter})`);
       await es.selectOption("#f-category", "food");
       await es.selectOption("#f-day", "sat");
       await es.selectOption("#f-language", "es");

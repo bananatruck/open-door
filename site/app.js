@@ -203,6 +203,7 @@ async function find(args, by) {
   const out = findServices(sites, args, { timeZone });
   lastResults = out.results;
   lastSearch = { out, by };
+  lastShown = "";
   render(out, by);
   return out;
 }
