@@ -89,6 +89,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
 - The search does not filter by time of day or by "open now"; it lists every opening on a day and says it did not use the time.
 - The kit's form takes one opening per day for each service; `services.json` allows several.
+- An opening ends by midnight (written 24:00). A shelter open from 20:00 to 06:00 can be published in `services.json` as two openings, until 24:00 and from 00:00 the next day, but not from the kit, which takes one opening per day.
 - Without a key, the scripted mock calls every tool, including all three organization networks, whatever the question; its partner replies say "(mock) I have no grounded tool output", because a partner network has no website actions and the mock reads only tool output.
 - A real model can still word its chat reply wrongly; the cards on the page come from the published files either way.
 - Long listings make an organization agent's instructions longer than the 5,000 characters the upstream builder recommends; the kit warns, and the site still works.
