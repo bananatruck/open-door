@@ -34,6 +34,7 @@ const ORGS = `http://127.0.0.1:${ORGS_PORT}/`;
 const OUT = join(ROOT, ".cache", "e2e-dist");
 const SHOTS = process.argv.includes("--screenshots") ? join(ROOT, "docs", "screenshots") : null;
 const QUESTION = "Where can I get groceries on Saturday without ID? I speak Spanish.";
+// Without CHROMIUM or the local copy, Playwright uses the browser `playwright-core install chromium` put in its cache.
 const CHROMIUM = process.env.CHROMIUM
   ?? ["/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"].find((p) => existsSync(p));
 const AXE = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -123,7 +124,6 @@ async function ask(page, text) {
 }
 
 async function main() {
-  if (!CHROMIUM) throw new Error("No Chromium found; set CHROMIUM to its executable.");
   await rm(OUT, { recursive: true, force: true });
   execFileSync(process.execPath, [join(ROOT, "scripts/build.mjs")], { env: { ...process.env, OUT_DIR: OUT, SITE_URL: HUB, ORGS_URL: ORGS }, stdio: "ignore" });
   const servers = [await serve(OUT, "/open-door/", HUB_PORT), await serve(join(OUT, "orgs"), "/", ORGS_PORT)];
