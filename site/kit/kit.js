@@ -1,0 +1,366 @@
+// The kit page: reads the form, shows every problem next to its field, previews the generated files,
+// and downloads the site as one ZIP with the runtime copied in unmodified.
+import { factsFromForm, kitFiles } from "../src/kit.js";
+import { validateFacts } from "../src/schema.js";
+import { orgNetwork } from "../src/generate.js";
+import { makeZip } from "../src/zip.js";
+import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES } from "../src/vocab.js";
+
+/**
+ * @typedef {import("../src/kit.js").KitForm} KitForm
+ * @typedef {import("../src/kit.js").ServiceForm} ServiceForm
+ * @typedef {{ rules: import("../src/generate.js").TemplateRules, bridgePage: string, runtimeFiles: string[] }} Template
+ */
+
+/** The upstream builder warns when an agent's expanded instructions pass this many characters. */
+const INSTRUCTION_BUDGET = 5000;
+
+/**
+ * @template {Element} T
+ * @param {string} selector
+ * @param {new () => T} type
+ * @param {ParentNode} [root]
+ * @returns {T}
+ */
+function $(selector, type, root = document) {
+  const node = root.querySelector(selector);
+  if (!(node instanceof type)) throw new Error(`Missing ${selector}`);
+  return node;
+}
+
+/**
+ * @param {string} tag
+ * @param {string} [text]
+ * @param {Record<string, string>} [attrs]
+ */
+function el(tag, text = "", attrs = {}) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+/** @param {string} label @param {HTMLElement} control */
+function labelled(label, control) {
+  const wrap = el("label", label);
+  wrap.append(control);
+  return wrap;
+}
+
+/** @param {string} id @param {Record<string, string>} options @param {string} [empty] */
+function select(id, options, empty) {
+  const node = /** @type {HTMLSelectElement} */ (el("select", "", { id }));
+  if (empty !== undefined) node.append(new Option(empty, ""));
+  for (const [value, label] of Object.entries(options)) node.append(new Option(label, value));
+  return node;
+}
+
+let serviceCount = 0;
+
+/** Add one service fieldset to the form. @param {Partial<ServiceForm>} [values] */
+function addService(values = {}) {
+  const i = serviceCount++;
+  const p = `s${i}`;
+  const box = el("fieldset", "", { class: "group service-form", id: `${p}-box`, "data-index": String(i) });
+  box.append(el("legend", `Service ${i + 1}`));
+  box.append(labelled("Name *", el("input", "", { id: `${p}-name`, maxlength: "80" })));
+  box.append(labelled("Kind of help *", select(`${p}-category`, CATEGORIES, "Choose one")));
+  box.append(labelled("What it is", el("textarea", "", { id: `${p}-description`, rows: "2", maxlength: "400" })));
+
+  const hours = el("fieldset", "", { class: "hours-grid", id: `${p}-hours` });
+  hours.append(el("legend", "Opening hours (leave a day empty when closed)"));
+  for (const day of DAYS) {
+    const row = el("div", "", { class: "hours-row" });
+    row.append(el("span", DAY_NAMES[day], { class: "day", id: `${p}-${day}-label` }));
+    row.append(el("input", "", { type: "time", id: `${p}-${day}-open`, "aria-label": `${DAY_NAMES[day]} opens` }));
+    row.append(el("span", "to", { "aria-hidden": "true" }));
+    row.append(el("input", "", { type: "time", id: `${p}-${day}-close`, "aria-label": `${DAY_NAMES[day]} closes` }));
+    hours.append(row);
+  }
+  box.append(hours);
+
+  const langs = el("fieldset", "", { class: "checks", id: `${p}-languages` });
+  langs.append(el("legend", "Languages spoken *"));
+  for (const [code, name] of Object.entries(LANGUAGES)) {
+    const item = el("label", "", { class: "check" });
+    item.append(el("input", "", { type: "checkbox", value: code, id: `${p}-lang-${code}` }), name);
+    langs.append(item);
+  }
+  box.append(langs);
+
+  const idq = el("fieldset", "", { class: "checks", id: `${p}-idreq` });
+  idq.append(el("legend", "Do people need to show ID? *"));
+  for (const [value, label] of [["no", "No"], ["yes", "Yes"]]) {
+    const item = el("label", "", { class: "check" });
+    item.append(el("input", "", { type: "radio", name: `${p}-idreq`, value, id: `${p}-idreq-${value}` }), label);
+    idq.append(item);
+  }
+  box.append(idq);
+  box.append(labelled("Cost *", select(`${p}-cost`, COSTS)));
+  box.append(labelled("Who can come", el("textarea", "", { id: `${p}-eligibility`, rows: "2", maxlength: "300" })));
+  box.append(labelled("Notes, such as what to bring", el("textarea", "", { id: `${p}-notes`, rows: "2", maxlength: "300" })));
+  const remove = el("button", `Remove service ${i + 1}`, { type: "button", class: "secondary" });
+  remove.addEventListener("click", () => {
+    box.remove();
+    update();
+    $("#add-service", HTMLButtonElement).focus();
+  });
+  box.append(remove);
+  $("#services", HTMLElement).append(box);
+  setService(p, values);
+}
+
+/** @param {string} p @param {Partial<ServiceForm>} v */
+function setService(p, v) {
+  const set = (/** @type {string} */ id, /** @type {string | undefined} */ value) => {
+    if (value !== undefined) /** @type {HTMLInputElement} */ (document.getElementById(id)).value = value;
+  };
+  set(`${p}-name`, v.name);
+  set(`${p}-category`, v.category);
+  set(`${p}-description`, v.description);
+  set(`${p}-cost`, v.cost);
+  set(`${p}-eligibility`, v.eligibility);
+  set(`${p}-notes`, v.notes);
+  for (const [day, h] of Object.entries(v.days ?? {})) {
+    set(`${p}-${day}-open`, h.open);
+    set(`${p}-${day}-close`, h.close);
+  }
+  for (const code of v.languages ?? []) /** @type {HTMLInputElement} */ (document.getElementById(`${p}-lang-${code}`)).checked = true;
+  if (v.id_required) /** @type {HTMLInputElement} */ (document.getElementById(`${p}-idreq-${v.id_required}`)).checked = true;
+}
+
+/** @param {string} id */
+const value = (id) => /** @type {HTMLInputElement} */ (document.getElementById(id)).value;
+
+/** @returns {KitForm} */
+function readForm() {
+  /** @type {ServiceForm[]} */
+  const services = [];
+  for (const box of document.querySelectorAll(".service-form")) {
+    const p = `s${box.getAttribute("data-index")}`;
+    /** @type {Record<string, { open: string, close: string }>} */
+    const days = {};
+    for (const day of DAYS) days[day] = { open: value(`${p}-${day}-open`), close: value(`${p}-${day}-close`) };
+    const checked = /** @type {HTMLInputElement | null} */ (box.querySelector(`input[name="${p}-idreq"]:checked`));
+    services.push({
+      name: value(`${p}-name`),
+      category: value(`${p}-category`),
+      description: value(`${p}-description`),
+      days,
+      languages: [...box.querySelectorAll(`#${p}-languages input:checked`)].map((n) => /** @type {HTMLInputElement} */ (n).value),
+      id_required: checked ? checked.value : "",
+      cost: value(`${p}-cost`),
+      eligibility: value(`${p}-eligibility`),
+      notes: value(`${p}-notes`),
+    });
+  }
+  return {
+    name: value("org-name"),
+    id: value("org-id"),
+    address: value("org-address"),
+    phone: value("org-phone"),
+    website: value("org-website"),
+    sample: $("#org-sample", HTMLInputElement).checked,
+    updated: value("org-updated"),
+    timezone: value("org-timezone"),
+    services,
+  };
+}
+
+/**
+ * The form field a validation path points at, and a readable name for it.
+ * @param {string} path
+ * @param {any} doc
+ * @returns {{ id: string, label: string }}
+ */
+function fieldFor(path, doc) {
+  const org = /^\$\.org\.(\w+)/.exec(path);
+  if (org) return { id: `org-${org[1] === "sample" ? "sample" : org[1]}`, label: `Organization ${org[1]}` };
+  if (path === "$.updated") return { id: "org-updated", label: "Last updated" };
+  if (path === "$.timezone") return { id: "org-timezone", label: "Time zone" };
+  const svc = /^\$\.services\[(\d+)\](?:\.(\w+))?(?:\[(\d+)\])?(?:\.(\w+))?/.exec(path);
+  if (svc) {
+    const n = Number(svc[1]);
+    const box = document.querySelectorAll(".service-form")[n];
+    const p = `s${box?.getAttribute("data-index")}`;
+    const field = svc[2] ?? "name";
+    const label = `Service ${n + 1}`;
+    if (field === "hours" && svc[3] !== undefined) {
+      const day = doc.services?.[n]?.hours?.[Number(svc[3])]?.day;
+      const end = svc[4] === "close" ? "close" : "open";
+      return { id: `${p}-${day}-${end}`, label: `${label}, ${DAY_NAMES[day] ?? "hours"}${svc[4] ? ` ${svc[4] === "close" ? "closes" : "opens"}` : ""}` };
+    }
+    if (field === "hours") return { id: `${p}-mon-open`, label: `${label}, opening hours` };
+    if (field === "languages") return { id: `${p}-lang-en`, label: `${label}, languages` };
+    if (field === "id_required") return { id: `${p}-idreq-no`, label: `${label}, ID question` };
+    if (field === "id") return { id: `${p}-name`, label: `${label}, name` };
+    return { id: `${p}-${field}`, label: `${label}, ${field.replace("_", " ")}` };
+  }
+  return { id: "add-service", label: "Services" };
+}
+
+/**
+ * Plainer words for the problems a volunteer meets most; every other message is the validator's own.
+ * @param {import("../src/schema.js").Problem} problem
+ */
+function friendly(problem) {
+  if (problem.path.endsWith(".category")) return "choose the kind of help.";
+  if (problem.path.endsWith(".id_required")) return "answer whether people need to show ID.";
+  if (problem.path.endsWith(".languages")) return "tick at least one language.";
+  if (/\.services\[\d+\]\.hours$/.test(problem.path) && problem.message.startsWith("must list")) return "fill in at least one day's opening and closing time.";
+  if (problem.path === "$.org.id" && !value("org-name").trim() && !value("org-id").trim()) return "is made from the name, so fill in the name.";
+  return problem.message;
+}
+
+/** @type {Template | null} */
+let template = null;
+/** @type {Record<string, string> | null} */
+let current = null;
+/** @type {string} */
+let currentId = "";
+
+function update() {
+  const doc = factsFromForm(readForm());
+  const result = validateFacts(doc);
+  const check = $("#check", HTMLElement);
+  const list = $("#problems", HTMLUListElement);
+  const download = $("#download", HTMLButtonElement);
+  list.replaceChildren();
+  for (const node of document.querySelectorAll("[aria-invalid]")) node.removeAttribute("aria-invalid");
+  if (!result.ok) {
+    check.textContent = `${result.problems.length} ${result.problems.length === 1 ? "thing" : "things"} to fix before you can download.`;
+    for (const problem of result.problems) {
+      const field = fieldFor(problem.path, doc);
+      document.getElementById(field.id)?.setAttribute("aria-invalid", "true");
+      const link = el("a", `${field.label}: ${friendly(problem)}`, { href: `#${field.id}` });
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        document.getElementById(field.id)?.focus();
+      });
+      const item = el("li");
+      item.append(link);
+      list.append(item);
+    }
+    download.disabled = true;
+    current = null;
+    renderFiles(null);
+    return;
+  }
+  if (!template) {
+    check.textContent = "Loading the agentic web templates.";
+    return;
+  }
+  current = kitFiles(result.facts, template);
+  currentId = result.facts.org.id;
+  check.textContent = `Ready: ${Object.keys(current).length} files plus the runtime folder.`;
+  download.disabled = false;
+  const network = orgNetwork(result.facts, template.rules);
+  const strings = /** @type {Record<string, string>} */ (network.commondefs.replacement_strings);
+  const expanded = network.tools[0].instructions.replace(/\{(\w+)\}/g, (m, k) => strings[k] ?? m).length;
+  const budget = $("#budget", HTMLElement);
+  budget.hidden = expanded <= INSTRUCTION_BUDGET;
+  budget.textContent = `Your listing makes the agent's instructions ${expanded} characters long, more than the ${INSTRUCTION_BUDGET} the agentic web builder recommends. It still works; shorter descriptions and notes keep answers faster and cheaper.`;
+  renderFiles(current);
+}
+
+/** @param {Record<string, string> | null} files */
+function renderFiles(files) {
+  const list = $("#files", HTMLUListElement);
+  const previews = $("#previews", HTMLElement);
+  list.replaceChildren();
+  previews.replaceChildren();
+  if (!files) {
+    list.append(el("li", "Fix the items above to see the files."));
+    return;
+  }
+  for (const [name, text] of Object.entries(files)) list.append(el("li", `${name} (${new TextEncoder().encode(text).length} bytes)`));
+  list.append(el("li", `runtime/ (${template?.runtimeFiles.length ?? 0} files, unmodified)`));
+  for (const name of ["services.json", "agent-manifest.json", Object.keys(files).find((n) => n.endsWith(".network.json")) ?? ""]) {
+    if (!name) continue;
+    const details = el("details");
+    details.append(el("summary", `Show ${name}`), el("pre", files[name], { tabindex: "0" }));
+    previews.append(details);
+  }
+}
+
+async function downloadZip() {
+  if (!current || !template) return;
+  const status = $("#download-status", HTMLElement);
+  status.textContent = "Collecting the runtime files.";
+  /** @type {Array<{ name: string, data: Uint8Array | string }>} */
+  const entries = Object.entries(current).map(([name, data]) => ({ name: `${currentId}/${name}`, data }));
+  for (const file of template.runtimeFiles) {
+    const response = await fetch(new URL(`../runtime/${file}`, import.meta.url));
+    if (!response.ok) {
+      status.textContent = `Could not read runtime/${file} (HTTP ${response.status}). Nothing was downloaded.`;
+      return;
+    }
+    entries.push({ name: `${currentId}/runtime/${file}`, data: new Uint8Array(await response.arrayBuffer()) });
+  }
+  const zip = makeZip(entries);
+  const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (zip)], { type: "application/zip" }));
+  const a = el("a", "", { href: url, download: `${currentId}-site.zip` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  status.textContent = `Downloaded ${currentId}-site.zip: ${entries.length} files, ${Math.round(zip.length / 1024)} KB. Unzip it and publish the folder on any static host; README.txt says how.`;
+}
+
+const EXAMPLE = {
+  org: { name: "Maple Avenue Community Fridge", address: "55 Maple Avenue, Alder Creek (fictional sample)", phone: "555-0163" },
+  services: [
+    {
+      name: "Community fridge", category: "food", description: "A public fridge stocked by neighbors and local shops. Take what you need.",
+      days: { mon: { open: "08:00", close: "20:00" }, wed: { open: "08:00", close: "20:00" }, fri: { open: "08:00", close: "20:00" } },
+      languages: ["en", "es", "vi"], id_required: "no", cost: "free", eligibility: "Everyone.", notes: "Please do not leave opened food.",
+    },
+  ],
+};
+
+function fillExample() {
+  $("#org-name", HTMLInputElement).value = EXAMPLE.org.name;
+  $("#org-id", HTMLInputElement).value = "";
+  $("#org-address", HTMLInputElement).value = EXAMPLE.org.address;
+  $("#org-phone", HTMLInputElement).value = EXAMPLE.org.phone;
+  $("#org-sample", HTMLInputElement).checked = true;
+  $("#services", HTMLElement).replaceChildren();
+  serviceCount = 0;
+  for (const s of EXAMPLE.services) addService(s);
+  update();
+}
+
+function setup() {
+  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "UTC"];
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tz = $("#org-timezone", HTMLSelectElement);
+  for (const zone of zones) tz.append(new Option(zone.replaceAll("_", " "), zone));
+  tz.value = zones.includes(local) ? local : zones[0];
+  const today = new Date();
+  $("#org-updated", HTMLInputElement).value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  addService({ cost: "free" });
+  let timer = 0;
+  $("#kit-form", HTMLFormElement).addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(update, 120);
+  });
+  $("#kit-form", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
+  $("#add-service", HTMLButtonElement).addEventListener("click", () => {
+    addService({ cost: "free" });
+    update();
+    $(`#s${serviceCount - 1}-name`, HTMLInputElement).focus();
+  });
+  $("#example", HTMLButtonElement).addEventListener("click", fillExample);
+  $("#download", HTMLButtonElement).addEventListener("click", () => void downloadZip());
+  update();
+}
+
+setup();
+try {
+  const response = await fetch(new URL("./template.json", import.meta.url));
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  template = await response.json();
+} catch (error) {
+  $("#check", HTMLElement).textContent = `The templates could not be loaded (${error instanceof Error ? error.message : String(error)}), so the site cannot be generated here.`;
+}
+update();

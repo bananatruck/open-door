@@ -64,3 +64,27 @@ button:hover, .button:hover { background: #0a3d25; }
 .how ol { padding-left: 1.2rem; }
 footer { color: var(--muted); font-size: .92rem; padding-bottom: 2rem; }
 code { background: #eef0f2; border-radius: 4px; padding: 0 .25rem; }
+/* Kit */
+.kit-layout { align-items: start; }
+.group { border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; display: grid; gap: .6rem; }
+.group > legend { font-weight: 700; font-size: 1.1rem; padding: 0 .3rem; }
+.group label, .output label { display: grid; gap: .2rem; font-weight: 600; }
+.group input:not([type="checkbox"]):not([type="radio"]), .group select, .group textarea {
+  font: inherit; font-weight: 400; padding: .45rem; border: 1px solid #8a96a3; border-radius: 6px; width: 100%; min-width: 0; background: #fff; color: var(--ink);
+}
+.group label.check, .checks label.check { display: flex; align-items: center; gap: .4rem; font-weight: 400; }
+.hint-inline { font-weight: 400; color: var(--muted); }
+[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 2px #fbd5d0; }
+.hours-grid, .checks { border: 0; padding: 0; margin: 0; }
+.hours-grid > legend, .checks > legend { font-weight: 600; padding: 0; margin-bottom: .3rem; }
+.hours-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; align-items: center; margin-bottom: .3rem; }
+.checks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.checks > legend { width: 100%; }
+button.secondary { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
+button.secondary:hover { background: var(--accent-soft); }
+button:disabled { background: #8a96a3; cursor: not-allowed; }
+@media (min-width: 64rem) { .output { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; } }
+.problems { padding-left: 1.2rem; }
+.problems a { color: #b42318; }
+.files { padding-left: 1.2rem; font-size: .92rem; }
+.output pre { background: #f2f4f6; border-radius: 6px; padding: .5rem; overflow: auto; max-height: 20rem; font-size: .8rem; }
