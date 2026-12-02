@@ -46,7 +46,7 @@ const DAY_WORDS = /** @type {Record<string, string[]>} */ ({
   fri: ["friday", "fridays", "viernes"],
   sat: ["saturday", "saturdays", "sabado"],
   sun: ["sunday", "sundays", "domingo"],
-  today: ["today", "tonight", "hoy"],
+  today: ["today", "tonight", "hoy", "this morning", "this afternoon", "this evening", "esta manana", "esta tarde", "esta noche"],
   tomorrow: ["tomorrow"],
   now: ["now", "ahora"],
 });
@@ -214,7 +214,9 @@ export function parseQuery(text) {
     if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: REASONS.time, at });
   }
   for (const [, , at] of allMatches(norm, { manana: ["manana"] })) {
-    unread.push({ kind: "day", word: "mañana", reason: REASONS.manana, at });
+    // "esta mañana" is this morning: today, read above, with a time of day the search does not use.
+    if (norm.slice(0, at).endsWith(" esta")) unread.push({ kind: "time", word: "mañana", reason: REASONS.time, at });
+    else unread.push({ kind: "day", word: "mañana", reason: REASONS.manana, at });
   }
   unread.sort((a, b) => a.at - b.at);
   return { filters, words, unread: unread.map(({ kind, word, reason }) => ({ kind, word, reason })) };

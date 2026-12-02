@@ -313,3 +313,12 @@ test("open now for an organization in another time zone uses its clock, not the 
   assert.deepEqual(out.results.map((r) => r.org_id), ["east"], "19:30 Friday in Honolulu is before opening");
   assert.deepEqual(spans(out), [["fri 20:00-sat 06:00"]]);
 });
+
+test("this evening, esta noche and esta tarde mean today, and the time of day in them is still reported as not searched", () => {
+  for (const text of ["un albergue para esta noche", "comida esta tarde", "a shower this evening", "food this afternoon", "a meal this morning", "una ducha esta mañana"]) {
+    const parsed = parseQuery(text);
+    assert.equal(parsed.filters.day, "today", text);
+    assert.equal(parsed.unread.filter((u) => u.kind === "time").length, 1, text);
+  }
+  assert.equal(parseQuery("comida mañana por la noche").filters.day, undefined, "noche alone sets no day");
+});
