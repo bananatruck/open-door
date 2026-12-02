@@ -92,7 +92,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - MVP Profile 0.2 and the reference runtime define no opening hours; `services.json` is Open Door's own format, and in it each opening falls within one day (midnight is written 24:00).
   A shelter open from 20:00 to 06:00 is published as two openings, until 24:00 and from 00:00 the next day.
   The organization page, the cards and the agents show such a pair as one night ("Friday 20:00 to Saturday 06:00"), and a search for either day, or for open now in the hours after midnight, finds it.
-  The kit cannot enter it yet: it takes one opening per day.
+  In the kit, a volunteer enters it as one day with a closing time earlier than the opening time; the kit says the day closes the next morning and publishes the two openings.
 - Without a key, the scripted mock calls every tool, including all three organization networks, whatever the question; its partner replies say "(mock) I have no grounded tool output", because a partner network has no website actions and the mock reads only tool output.
 - A real model can still word its chat reply wrongly; the cards on the page come from the published files either way.
 - Long listings make an organization agent's instructions longer than the 5,000 characters the upstream builder recommends; the kit warns, and the site still works.

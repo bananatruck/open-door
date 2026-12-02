@@ -310,6 +310,23 @@ async function main() {
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.inputValue("#org-website") === "", `${label}: the example replaces every organization field, so no earlier entry ends up in it`);
+      // A night shelter's hours, entered as a closing time earlier than the opening time.
+      const nightKit = await context.newPage();
+      await nightKit.goto(`${HUB}kit/`);
+      await nightKit.click("#example");
+      await nightKit.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      await nightKit.fill("#s0-fri-open", "20:00");
+      await nightKit.fill("#s0-fri-close", "06:00");
+      await nightKit.waitForFunction(() => /"day": "sat",\s*"open": "00:00",\s*"close": "06:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      const nightNote = await nightKit.locator("#s0-fri-night").innerText();
+      const nightReady = await nightKit.locator("#check").innerText();
+      await nightKit.fill("#s0-sat-open", "05:00");
+      await nightKit.fill("#s0-sat-close", "12:00");
+      await nightKit.waitForFunction(() => /overlaps/.test(document.querySelector("#problems")?.textContent ?? ""));
+      const overlap = await nightKit.locator("#problems a").first();
+      check(nightNote === "closes Saturday morning" && /^Ready/.test(nightReady) && /Service 1, Saturday overlaps another opening/.test(await overlap.innerText()) && await overlap.getAttribute("href") === "#s0-sat-open",
+        `${label}: the kit takes a night as a closing time before the opening time, says it closes the next morning, publishes it either side of midnight, and points an overlap at its box`);
+      await nightKit.close();
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {

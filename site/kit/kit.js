@@ -1,6 +1,7 @@
 // The kit page: reads the form, shows every problem next to its field, previews the generated files,
 // and downloads the site as one ZIP with the runtime copied in unmodified.
-import { factsFromForm, kitFiles } from "../src/kit.js";
+import { factsFromForm, formHours, kitFiles } from "../src/kit.js";
+import { nextDay } from "../src/hours.js";
 import { validateFacts } from "../src/schema.js";
 import { orgNetwork } from "../src/generate.js";
 import { makeZip } from "../src/zip.js";
@@ -68,13 +69,14 @@ function addService(values = {}) {
   box.append(labelled("What it is", el("textarea", "", { id: `${p}-description`, rows: "2", maxlength: "400" })));
 
   const hours = el("fieldset", "", { class: "hours-grid", id: `${p}-hours` });
-  hours.append(el("legend", "Opening hours (leave a day empty when closed)"));
+  hours.append(el("legend", "Opening hours (leave a day empty when closed; a closing time earlier than the opening time means the next morning)"));
   for (const day of DAYS) {
     const row = el("div", "", { class: "hours-row" });
     row.append(el("span", DAY_NAMES[day], { class: "day", id: `${p}-${day}-label` }));
     row.append(el("input", "", { type: "time", id: `${p}-${day}-open`, "aria-label": `${DAY_NAMES[day]} opens` }));
     row.append(el("span", "to", { "aria-hidden": "true" }));
-    row.append(el("input", "", { type: "time", id: `${p}-${day}-close`, "aria-label": `${DAY_NAMES[day]} closes` }));
+    row.append(el("input", "", { type: "time", id: `${p}-${day}-close`, "aria-label": `${DAY_NAMES[day]} closes`, "aria-describedby": `${p}-${day}-night` }));
+    row.append(el("span", "", { class: "night", id: `${p}-${day}-night` }));
     hours.append(row);
   }
   box.append(hours);
@@ -198,9 +200,14 @@ function fieldFor(path, doc) {
     const field = svc[2] ?? "name";
     const label = `Service ${n + 1}`;
     if (field === "hours" && svc[3] !== undefined) {
-      const day = doc.services?.[n]?.hours?.[Number(svc[3])]?.day;
-      const end = svc[4] === "close" ? "close" : "open";
-      return { id: `${p}-${day}-${end}`, label: `${label}, ${DAY_NAMES[day] ?? "hours"}${svc[4] ? ` ${svc[4] === "close" ? "closes" : "opens"}` : ""}` };
+      // The published openings come from the day boxes through formHours, in the same order, so the
+      // morning half of a night points back at the box of the day the night started on.
+      const form = readForm().services[n];
+      const opening = form ? formHours(form.days)[Number(svc[3])] : undefined;
+      const day = opening?.field.day ?? doc.services?.[n]?.hours?.[Number(svc[3])]?.day;
+      const morning = opening !== undefined && opening.field.day !== opening.day;
+      const end = morning || svc[4] === "close" ? "close" : "open";
+      return { id: `${p}-${day}-${end}`, label: `${label}, ${DAY_NAMES[day] ?? "hours"}${svc[4] || morning ? ` ${end === "close" ? "closes" : "opens"}` : ""}` };
     }
     if (field === "hours") return { id: `${p}-mon-open`, label: `${label}, opening hours` };
     if (field === "languages") return { id: `${p}-lang-en`, label: `${label}, languages` };
@@ -233,8 +240,23 @@ let current = null;
 /** @type {string} */
 let currentId = "";
 
+/** Say next to each day that closes earlier than it opens that it closes the next morning. @param {KitForm} form */
+function showNights(form) {
+  document.querySelectorAll(".service-form").forEach((box, n) => {
+    const p = `s${box.getAttribute("data-index")}`;
+    for (const day of DAYS) {
+      const note = document.getElementById(`${p}-${day}-night`);
+      const h = form.services[n]?.days[day];
+      const night = h && h.open && h.close && h.close !== "00:00" && h.close < h.open;
+      if (note) note.textContent = night ? `closes ${DAY_NAMES[nextDay(day)]} morning` : "";
+    }
+  });
+}
+
 function update() {
-  const doc = factsFromForm(readForm());
+  const form = readForm();
+  showNights(form);
+  const doc = factsFromForm(form);
   const result = validateFacts(doc);
   const check = $("#check", HTMLElement);
   const list = $("#problems", HTMLUListElement);
