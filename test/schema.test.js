@@ -76,10 +76,12 @@ test("rejects missing, padded, overlong and multi-line text", () => {
   assert.equal(validateFacts({ ...valid(), services: [{ ...valid().services[0], notes: "line one\nline two" }] }).ok, true);
 });
 
-test("rejects braces and angle brackets in the organization name, which reaches the agent's instructions", () => {
+test("rejects braces, angle brackets and TODO in any text, because the text reaches the agent's instructions", () => {
   for (const name of ["Pantry {site_name}", "<b>Pantry</b>"]) {
     assert.ok(problemsAfter((d) => (d.org.name = name)).includes("$.org.name must not contain { } < or >."));
   }
+  assert.ok(problemsAfter((d) => (d.services[0].notes = "kids < 5")).includes("$.services[0].notes must not contain { } < or >."));
+  assert.ok(problemsAfter((d) => (d.services[0].description = "TODO later")).includes("$.services[0].description must not contain the word TODO."));
 });
 
 test("rejects hidden characters: bidirectional controls, zero-width characters and Unicode tags", () => {

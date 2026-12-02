@@ -73,7 +73,11 @@ export function validateFacts(doc) {
     if (required && value === "") return fail(path, "is required.");
     if ([...value].length > max) return fail(path, `must be at most ${max} characters.`);
     if (HIDDEN.test(value)) return fail(path, "contains hidden or control characters.");
-    if (singleLine && /[\n\t]/.test(value)) fail(path, "must be one line.");
+    if (singleLine && /[\n\t]/.test(value)) return fail(path, "must be one line.");
+    // Organization text is published inside the agent network's instructions, where the runtime
+    // substitutes {names} and the upstream network builder rejects <placeholders> and TODO markers.
+    if (/[{}<>]/.test(value)) return fail(path, "must not contain { } < or >.");
+    if (/\bTODO\b/.test(value)) fail(path, "must not contain the word TODO.");
   };
 
   /**
@@ -96,7 +100,6 @@ export function validateFacts(doc) {
     onlyKeys(org, "$.org", ["id", "name", "address", "phone", "website", "sample"]);
     id(org.id, "$.org.id");
     text(org.name, "$.org.name", { max: LIMITS.nameLength });
-    if (typeof org.name === "string" && /[{}<>]/.test(org.name)) fail("$.org.name", "must not contain { } < or >.");
     text(org.address, "$.org.address", { max: LIMITS.addressLength });
     text(org.phone, "$.org.phone", { max: LIMITS.phoneLength, required: false });
     if (typeof org.phone === "string" && org.phone !== "" && !/^[0-9+()./ -]+$/.test(org.phone)) fail("$.org.phone", "may hold only digits, spaces and + ( ) . / -.");
