@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// Browser check of a production build, in Chromium, at 1440x900 and 390x844.
+//
+// It builds into .cache/e2e-dist with the help desk on one origin and the organizations on another,
+// serves both, and then checks, failing on the first problem:
+// - the upstream partner checker accepts every organization network from the help desk's origin;
+// - the help desk boots the runtime from its manifest, the no-model form finds the right services,
+//   and the scripted mock runs the whole chat flow: three partner networks on the other origin, the
+//   find_services action and its cards, and show_service's highlight;
+// - axe finds no WCAG 2 A or AA violation on this project's own markup, focus is visible, and every
+//   form control has a name;
+// - an organization page works on its own;
+// - the kit's example downloads a ZIP that unzips into a site which the upstream builder and partner
+//   checker accept, and whose own assistant answers in the browser;
+// - no page logs a console error or has a failed request.
+//
+// CHROMIUM overrides the browser path. --screenshots saves docs/screenshots/*.png.
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { ROOT, RUNTIME_DIR } from "./runtime-files.mjs";
+import { serve } from "./serve.mjs";
+
+const HUB_PORT = 4183;
+const ORGS_PORT = 4184;
+const KIT_PORT = 4185;
+const HUB = `http://127.0.0.1:${HUB_PORT}/open-door/`;
+const ORGS = `http://127.0.0.1:${ORGS_PORT}/`;
+const OUT = join(ROOT, ".cache", "e2e-dist");
+const SHOTS = process.argv.includes("--screenshots") ? join(ROOT, "docs", "screenshots") : null;
+const QUESTION = "Where can I get groceries on Saturday without ID? I speak Spanish.";
+const CHROMIUM = process.env.CHROMIUM
+  ?? ["/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"].find((p) => existsSync(p));
+const AXE = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+let checks = 0;
+/** @param {unknown} ok @param {string} what */
+function check(ok, what) {
+  if (!ok) throw new Error(`FAILED: ${what}`);
+  checks++;
+  console.log(`ok ${checks} - ${what}`);
+}
+
+const run = promisify(execFile);
+
+/**
+ * Run a Node script without blocking this process, whose own servers must keep answering it.
+ * @param {string} script
+ * @param {string[]} args
+ */
+async function node(script, args) {
+  try {
+    return (await run(process.execPath, [script, ...args], { encoding: "utf8", timeout: 60000 })).stdout;
+  } catch (error) {
+    const e = /** @type {{ stdout?: string, stderr?: string }} */ (error);
+    return `${e.stdout ?? ""}${e.stderr ?? ""}`;
+  }
+}
+
+/** @param {import("playwright-core").Page} page */
+function watch(page) {
+  /** @type {string[]} */
+  const problems = [];
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`console error: ${m.text()}`); });
+  page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+  page.on("requestfailed", (r) => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ""}`));
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
+  return problems;
+}
+
+/**
+ * axe on this project's own markup. The runtime's chat UI (#agent-app) is vendored unmodified, so
+ * its findings are listed but do not fail the check.
+ * @param {import("playwright-core").Page} page
+ * @param {string} where
+ */
+async function axe(page, where) {
+  await page.addScriptTag({ content: AXE });
+  const own = await page.evaluate(async () => {
+    // @ts-ignore axe is injected above
+    const r = await window.axe.run({ exclude: [["#agent-app"]] }, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
+    return r.violations.map((/** @type {any} */ v) => `${v.id}: ${v.nodes.length} node(s), e.g. ${v.nodes[0]?.target}`);
+  });
+  check(own.length === 0, `${where}: axe finds no WCAG 2 A/AA violation in this project's markup${own.length ? `\n  ${own.join("\n  ")}` : ""}`);
+}
+
+/** @param {import("playwright-core").Page} page @param {string} scope */
+async function unnamedControls(page, scope) {
+  return page.evaluate((sel) => [...document.querySelectorAll(`${sel} input, ${sel} select, ${sel} textarea, ${sel} button`)]
+    .filter((n) => !(/** @type {HTMLInputElement} */ (n).labels?.length) && !n.getAttribute("aria-label") && !n.textContent?.trim())
+    .map((n) => n.id || n.outerHTML.slice(0, 60)), scope);
+}
+
+/** @param {import("playwright-core").Page} page */
+async function approveConsents(page, max = 40) {
+  let approved = 0;
+  for (let i = 0; i < max; i++) {
+    const allow = page.getByRole("button", { name: "Allow", exact: true });
+    if (await allow.count()) {
+      await allow.last().click();
+      approved++;
+      continue;
+    }
+    if ((await page.locator(".ns-inputbar").getAttribute("data-turn-active")) === "false" && i > 1) break;
+    await page.waitForTimeout(400);
+  }
+  return approved;
+}
+
+/** @param {import("playwright-core").Page} page @param {string} text */
+async function ask(page, text) {
+  await page.fill("#ns-input", text);
+  await page.click("#ns-send");
+  await page.waitForTimeout(300);
+  const approved = await approveConsents(page);
+  await page.waitForFunction(() => document.querySelector(".ns-inputbar")?.getAttribute("data-turn-active") === "false", null, { timeout: 30000 });
+  return approved;
+}
+
+async function main() {
+  if (!CHROMIUM) throw new Error("No Chromium found; set CHROMIUM to its executable.");
+  await rm(OUT, { recursive: true, force: true });
+  execFileSync(process.execPath, [join(ROOT, "scripts/build.mjs")], { env: { ...process.env, OUT_DIR: OUT, SITE_URL: HUB, ORGS_URL: ORGS }, stdio: "ignore" });
+  const servers = [await serve(OUT, "/open-door/", HUB_PORT), await serve(join(OUT, "orgs"), "/", ORGS_PORT)];
+  const scratch = await mkdtemp(join(tmpdir(), "open-door-e2e-"));
+  const browser = await chromium.launch({ executablePath: CHROMIUM });
+  try {
+    for (const id of ["linden-street-pantry", "eastgate-free-clinic", "riverside-commons"]) {
+      const out = await node(join(ROOT, "upstream/agentify-website/scripts/check_partner.mjs"), [`${ORGS}${id}/${id.replace(/-/g, "_")}`, "--origin", new URL(HUB).origin]);
+      check(/^OK: /m.test(out), `upstream partner check accepts ${id} from the help desk's origin`);
+    }
+    if (SHOTS) await mkdir(SHOTS, { recursive: true });
+
+    for (const [label, viewport] of /** @type {const} */ ([["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]])) {
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(HUB);
+      await page.waitForSelector("#ns-input");
+      await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      check(true, `${label}: the help desk boots the runtime and lists 3 organizations`);
+      check(/scripted demo model/.test(await page.locator("#assistant-status").innerText()), `${label}: the status line says the scripted mock is in use`);
+      check(await page.locator(".ns-llmbadge.mock").count() === 1, `${label}: the runtime shows its own mock badge`);
+      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "1-help-desk.png") });
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(width <= viewport.width, `${label}: no horizontal scrolling (${width}px wide)`);
+
+      await page.selectOption("#f-category", "food");
+      await page.selectOption("#f-day", "sat");
+      await page.selectOption("#f-language", "es");
+      await page.check("#f-noid");
+      await page.click("#search button[type=submit]");
+      await page.waitForSelector("#results .card");
+      const formCards = await page.locator("#results .card h3").allInnerTexts();
+      check(JSON.stringify(formCards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the no-model form finds the two Saturday food services ${JSON.stringify(formCards)}`);
+      check(/You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results .summary").innerText()), `${label}: the form says what it searched for`);
+      await page.reload();
+      await page.waitForSelector("#ns-input");
+      await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+
+      const approved = await ask(page, QUESTION);
+      check(approved === 3, `${label}: the runtime asked before contacting each of the 3 partner sites (${approved})`);
+      const chat = await page.locator("#ns-msgs").innerText();
+      check(/\(mock summary\)/.test(chat), `${label}: the scripted mock finished the turn and labelled its reply`);
+      for (const network of ["linden_street_pantry", "eastgate_free_clinic", "riverside_commons"]) {
+        check(chat.includes(`"network":"${network}"`), `${label}: the partner network ${network} ran from the other origin`);
+      }
+      check(chat.includes("#find_services") && chat.includes('"status":"succeeded"'), `${label}: website_find_services ran on the page`);
+      const cards = await page.locator("#results .card h3").allInnerTexts();
+      check(JSON.stringify(cards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the agent's search put the same two cards on the page`);
+      check(/The assistant searched for Food, Saturday, Spanish, No ID needed/.test(await page.locator("#results .summary").innerText()), `${label}: the cards say the assistant searched, and for what`);
+      check(await page.locator("#results .card.highlight").count() === 1, `${label}: website_show_service highlighted one card`);
+      check(await page.locator("#results .card .source a").first().getAttribute("href") === `${ORGS}linden-street-pantry/services.json`, `${label}: each card links the organization's own services.json`);
+      if (SHOTS) {
+        await page.locator("#results-panel").scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(SHOTS, label === "desktop" ? "2-agent-results.png" : "6-phone-results.png") });
+        if (label === "desktop") {
+          await page.locator("#assistant").scrollIntoViewIfNeeded();
+          await page.locator("#assistant").screenshot({ path: join(SHOTS, "3-agent-chat.png") });
+        }
+      }
+      await axe(page, `${label} help desk`);
+      check((await unnamedControls(page, "#search")).length === 0, `${label}: every search form control has a name`);
+      await page.focus("#f-category");
+      const outline = await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.activeElement)).outlineStyle);
+      check(outline !== "none", `${label}: keyboard focus is visible (${outline})`);
+
+      // An organization's own site.
+      await page.goto(`${ORGS}linden-street-pantry/`);
+      await page.waitForFunction(() => /Assistant connected/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
+      check(await page.locator(".service").count() === 2, `${label}: the organization page shows its 2 services without the assistant`);
+      await ask(page, "When are you open on Saturday?");
+      const orgChat = await page.locator("#ns-msgs").innerText();
+      check(/\(mock summary\)/.test(orgChat) && orgChat.includes("#get_services") && orgChat.includes("Grocery pantry"), `${label}: the organization's own assistant called website_get_services and got its facts`);
+      await axe(page, `${label} organization page`);
+      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "5-organization-page.png"), fullPage: false });
+
+      // The kit.
+      await page.goto(`${HUB}kit/`);
+      await page.waitForFunction(() => /things? to fix/.test(document.querySelector("#check")?.textContent ?? ""));
+      check(await page.locator("#problems li").count() > 0, `${label}: the empty kit form lists what to fix`);
+      check((await unnamedControls(page, "#kit-form")).length === 0, `${label}: every kit form control has a name`);
+      await page.click("#example");
+      await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      await axe(page, `${label} kit`);
+      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
+      if (label === "desktop") {
+        const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
+        const zipPath = join(scratch, "site.zip");
+        await download.saveAs(zipPath);
+        execFileSync("unzip", ["-q", zipPath, "-d", join(scratch, "kit")]);
+        const site = join(scratch, "kit", "maple-avenue-community-fridge");
+        const runtimeFiles = (await readdir(join(site, "runtime"), { recursive: true })).length;
+        check(runtimeFiles >= (await readdir(RUNTIME_DIR, { recursive: true })).length, "the kit's ZIP unzips into a site with the whole runtime");
+        await writeFile(join(scratch, "maple_avenue_community_fridge.hocon"), await readFile(join(site, "maple_avenue_community_fridge.network.json")));
+        const built = await node(join(ROOT, "upstream/agentify-website/scripts/build_network.mjs"), [join(scratch, "maple_avenue_community_fridge.hocon"), "--manifest", join(site, "agent-manifest.json"), "--runtime", join(site, "runtime"), "--out", join(site, "maple_avenue_community_fridge.network.json"), "--check"]);
+        check(/OK: these files are up to date/.test(built), "the upstream builder finds nothing to change in the kit's download");
+        servers.push(await serve(site, "/", KIT_PORT));
+        const partner = await node(join(ROOT, "upstream/agentify-website/scripts/check_partner.mjs"), [`http://127.0.0.1:${KIT_PORT}/maple_avenue_community_fridge`, "--origin", new URL(HUB).origin]);
+        check(/^OK: /m.test(partner), "the upstream partner checker accepts the kit's download as a partner");
+        await page.goto(`http://127.0.0.1:${KIT_PORT}/`);
+        await page.waitForFunction(() => /Assistant connected/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
+        await ask(page, "Is the fridge open on Friday?");
+        check((await page.locator("#ns-msgs").innerText()).includes("Community fridge"), "the downloaded site's own assistant answers from its published facts");
+      }
+      check(problems.length === 0, `${label}: no console errors or failed requests${problems.length ? `\n  ${problems.join("\n  ")}` : ""}`);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    for (const s of servers) /** @type {import("node:http").Server} */ (s).close();
+    await rm(scratch, { recursive: true, force: true });
+  }
+  console.log(`\nAll ${checks} browser checks passed.`);
+}
+
+await main();

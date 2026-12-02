@@ -279,6 +279,7 @@ ${extra ? `${extra}\n` : ""}      </article>`;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${e(o.name)}</title>
     <meta name="description" content="${e(`Services, hours and languages at ${o.name}.`)}">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f5132'/%3E%3Cpath d='M10 6l8 3v20l-8-2z' fill='%23f2c14e'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./site.css">
     <script type="module" src="./assistant.js"></script>
   </head>
