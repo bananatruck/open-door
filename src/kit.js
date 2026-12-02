@@ -2,12 +2,15 @@
 // files of the site to download. The page (site/kit/kit.js) only reads the form and shows results.
 
 import { DAYS } from "./vocab.js";
+import { nextDay } from "./hours.js";
 import { networkName, orgSite } from "./generate.js";
 
 /**
  * @typedef {{ open: string, close: string }} DayHours
+ * @typedef {{ day: string, slot: number, end: "open" | "close" }} HoursField the form box an opening's time came from:
+ *   the day, its first (0) or second (1) opening, and which of the two times
  * @typedef {{
- *   name: string, category: string, description: string, days: Record<string, DayHours>,
+ *   name: string, category: string, description: string, days: Record<string, DayHours | DayHours[]>,
  *   languages: string[], id_required: string, cost: string, eligibility: string, notes: string
  * }} ServiceForm
  * @typedef {{
@@ -26,11 +29,19 @@ export function slugify(name, max = 48) {
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
+    .replace(/[æœßøđłþð]/g, (c) => LETTERS[c] ?? c)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  if (slug.length > max) slug = slug.slice(0, max).replace(/-[^-]*$/, "") || slug.slice(0, max);
+  if (slug.length > max) {
+    // Cut at the last whole word: when the character after the cut is a hyphen, the cut already is one.
+    const cut = slug.slice(0, max);
+    slug = slug[max] === "-" ? cut : cut.replace(/-[^-]*$/, "") || cut;
+  }
   return slug;
 }
+
+/** Letters that NFD does not split into a base letter and an accent. */
+const LETTERS = /** @type {Record<string, string>} */ ({ "æ": "ae", "œ": "oe", "ß": "ss", "ø": "o", "đ": "d", "ł": "l", "þ": "th", "ð": "d" });
 
 /**
  * The services.json document the form describes. It is not validated here: validateFacts does that,
@@ -44,12 +55,7 @@ export function factsFromForm(form) {
     let id = base;
     for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
-    const hours = [];
-    for (const day of DAYS) {
-      const h = s.days[day];
-      if (!h || (!h.open && !h.close)) continue;
-      hours.push({ day, open: h.open, close: h.close });
-    }
+    const hours = formHours(s.days).map(({ day, open, close }) => ({ day, open, close }));
     return {
       id,
       name: s.name.trim(),
@@ -77,6 +83,34 @@ export function factsFromForm(form) {
     timezone: form.timezone,
     services,
   };
+}
+
+/**
+ * The openings a service's day boxes publish, in week order, each with the box it came from.
+ * A time field cannot hold 24:00, so a volunteer enters midnight as 00:00: after an opening time, including
+ * 00:00 itself (a day open around the clock), it can only mean the end of that day. A closing time earlier
+ * than the opening time is the next morning, published as two openings, until 24:00 and from 00:00 the next
+ * day, because each opening in services.json falls within one day. Anything else, including a half-filled
+ * day, is passed on as entered for the validator to report.
+ * A day may hold one opening or a list of them (the kit has boxes for two).
+ * @param {Record<string, DayHours | DayHours[]>} days
+ * @returns {Array<{ day: string, open: string, close: string, field: HoursField }>}
+ */
+export function formHours(days) {
+  /** @type {Array<{ day: string, open: string, close: string, field: HoursField }>} */
+  const out = [];
+  for (const day of DAYS) {
+    const entered = days[day];
+    for (const [slot, h] of (Array.isArray(entered) ? entered : entered ? [entered] : []).entries()) {
+      if (!h.open && !h.close) continue;
+      const close = h.close === "00:00" && h.open ? "24:00" : h.close;
+      if (h.open && close && close < h.open) {
+        out.push({ day, open: h.open, close: "24:00", field: { day, slot, end: "open" } });
+        out.push({ day: nextDay(day), open: "00:00", close, field: { day, slot, end: "close" } });
+      } else out.push({ day, open: h.open, close, field: { day, slot, end: "open" } });
+    }
+  }
+  return out.sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open));
 }
 
 /**

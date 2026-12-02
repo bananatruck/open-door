@@ -24,7 +24,13 @@ const TYPES = /** @type {Record<string, string>} */ ({
  */
 export function serve(root, prefix, port) {
   const server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    } catch {
+      res.writeHead(400).end("bad request");
+      return;
+    }
     if (!path.startsWith(prefix)) {
       res.writeHead(404).end("not found");
       return;

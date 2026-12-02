@@ -3,17 +3,23 @@
 // so the cards on the page are the organizations' own facts whatever an agent writes in the chat.
 
 import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js";
+import { isOpenAt, localClock, openings } from "./hours.js";
+import { minutes } from "./schema.js";
 
 /**
  * @typedef {import("./schema.js").Facts} Facts
  * @typedef {{ source: string, facts: Facts }} Site
  * @typedef {{ query?: unknown, category?: unknown, day?: unknown, language?: unknown, no_id?: unknown }} SearchArgs
- * @typedef {{ category?: string, day?: string, language?: string, noId?: boolean }} Filters
- * @typedef {{ filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string }} Applied
+ * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, at?: Date, language?: string, noId?: boolean }} Filters
+ * @typedef {{
+ *   filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string,
+ *   relative?: "today" | "tomorrow", days_by_zone?: Array<{ day: string, zones: string[] }>
+ * }} Applied
  * @typedef {{ field: string, value: string, reason: string }} Ignored
  * @typedef {{
  *   org_id: string, org_name: string, service_id: string, service_name: string, category: string,
- *   category_label: string, description: string, hours: { day: string, day_label: string, open: string, close: string }[],
+ *   category_label: string, description: string,
+ *   hours: { day: string, day_label: string, open: string, close: string, close_day?: string, close_day_label?: string }[],
  *   languages: string[], id_required: boolean, cost: string, eligibility: string, notes: string,
  *   address: string, phone: string, website: string, source: string, updated: string, sample: boolean
  * }} Result
@@ -23,46 +29,48 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
 
 /** Words that name a category, matched as whole words after lowercasing and removing accents. */
 const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
-  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "despensa"],
-  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "medico"],
-  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "lavanderia"],
-  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa"],
-  shelter: ["shelter", "bed", "beds", "housing", "albergue"],
-  legal: ["legal", "lawyer", "eviction", "abogado"],
-  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea"],
+  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comer", "hambre", "comidas", "alimentos", "despensa", "despensas"],
+  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "dentist", "dental", "dentista", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
+  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "ducharme", "banarme", "lavanderia"],
+  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa", "abrigo", "abrigos", "chaqueta", "chaquetas", "zapatos"],
+  shelter: ["shelter", "bed", "beds", "housing", "homeless", "sleep", "dormir", "sin hogar", "albergue", "albergues", "refugio", "refugios", "vivienda"],
+  legal: ["legal", "lawyer", "eviction", "evict", "evicted", "evicting", "landlord", "abogado", "abogados", "desalojo"],
+  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea", "tareas", "clase", "clases", "tutoria"],
 });
 
 const DAY_WORDS = /** @type {Record<string, string[]>} */ ({
-  mon: ["monday", "lunes"],
-  tue: ["tuesday", "tues", "martes"],
-  wed: ["wednesday", "miercoles"],
-  thu: ["thursday", "thurs", "jueves"],
-  fri: ["friday", "viernes"],
-  sat: ["saturday", "sabado"],
-  sun: ["sunday", "domingo"],
-  today: ["today", "tonight", "hoy"],
+  mon: ["monday", "mondays", "lunes"],
+  tue: ["tuesday", "tuesdays", "tues", "martes"],
+  wed: ["wednesday", "wednesdays", "miercoles"],
+  thu: ["thursday", "thursdays", "thurs", "jueves"],
+  fri: ["friday", "fridays", "viernes"],
+  sat: ["saturday", "saturdays", "sabado", "sabados"],
+  sun: ["sunday", "sundays", "domingo", "domingos"],
+  today: ["today", "tonight", "hoy", "this morning", "this afternoon", "this evening", "esta manana", "esta tarde", "esta noche"],
   tomorrow: ["tomorrow"],
+  now: ["now", "ahora"],
 });
 
 const LANGUAGE_WORDS = /** @type {Record<string, string[]>} */ ({
   en: ["english", "ingles"],
   es: ["spanish", "espanol"],
-  zh: ["chinese", "mandarin", "cantonese"],
-  tl: ["tagalog", "filipino"],
-  vi: ["vietnamese"],
-  ko: ["korean"],
-  km: ["khmer", "cambodian"],
-  hy: ["armenian"],
-  fa: ["persian", "farsi"],
-  ar: ["arabic"],
-  ru: ["russian"],
-  pt: ["portuguese"],
-  asl: ["asl", "sign language"],
+  zh: ["chinese", "mandarin", "cantonese", "chino", "cantones"],
+  tl: ["tagalog", "filipino", "tagalo"],
+  vi: ["vietnamese", "vietnamita"],
+  ko: ["korean", "coreano"],
+  km: ["khmer", "cambodian", "jemer", "camboyano"],
+  hy: ["armenian", "armenio"],
+  fa: ["persian", "farsi", "persa"],
+  ar: ["arabic", "arabe"],
+  ru: ["russian", "ruso"],
+  pt: ["portuguese", "portugues"],
+  asl: ["asl", "sign language", "lengua de senas", "lenguaje de senas"],
 });
 
 const NO_ID = [
-  /\b(?:without|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
-  /\bsin\s+(?:identificacion|id|papeles|documentos)\b/,
+  /\b(?:without|without needing|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
+  /\bid free\b/,
+  /\b(?:sin|no tengo)\s+(?:identificacion|id|papeles|documentos)\b/,
 ];
 
 /**
@@ -97,32 +105,126 @@ function earliest(norm, lists) {
   return best ? [best[0], best[1]] : null;
 }
 
+/** Words that turn a later word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
+const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "isnt", "arent", "wont", "without", "sin", "excepto", "ni", "nada"]);
 /**
- * Read filters from a request in plain words. Only words in the fixed lists count.
+ * Words a negator still applies through, up to four of them: verbs ("don't speak Spanish", "no hablo inglés",
+ * "can't come on Monday", "no puedo ir el lunes") and the small words before a day or a language
+ * ("not on Monday", "no los lunes", "not in Spanish"). A comma or other punctuation ends the reach.
+ */
+const NEGATED_THROUGH = new Set([
+  "speak", "need", "want", "like", "go", "come", "get", "hablo", "habla", "necesito", "quiero", "puedo", "ir", "venir",
+  "be", "there", "sea", "ser", "estar",
+  "on", "in", "at", "the", "a", "an", "any", "el", "la", "los", "las", "en", "un", "una", "de",
+]);
+/** Stands for clause punctuation in the text parseQuery reads, so a negative does not reach past it. */
+const CLAUSE = "|";
+/** Times the search cannot filter by, since it lists every opening on a day. */
+const TIME_WORDS = ["morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "tarde", "noche"];
+/** Why a word or field was not used, by code. The page shows each in its own language by this code. */
+export const REASONS = Object.freeze({
+  negated: "said with a negative, so it is not used as a filter",
+  second_category: "only one kind of help is searched at a time; search again for it",
+  second_day: "only one day is searched at a time; search again for it",
+  second_language: "only one language is searched at a time; search again for it",
+  time: "times of day are not searched; every opening that day is listed",
+  manana: "can mean tomorrow or morning, so no day was set from it",
+  weekend: "is two days; search for Saturday, then for Sunday",
+  not_boolean: "must be true or false",
+});
+
+/**
+ * Every whole-word match in text among the lists, in the order they appear, as [key, word, index].
+ * @param {string} norm normalized text with a space at each end
+ * @param {Record<string, string[]>} lists
+ * @returns {Array<[string, string, number]>}
+ */
+function allMatches(norm, lists) {
+  /** @type {Array<[string, string, number]>} */
+  const found = [];
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) {
+      for (let at = norm.indexOf(` ${word} `); at >= 0; at = norm.indexOf(` ${word} `, at + 1)) found.push([key, word, at]);
+    }
+  }
+  return found.sort((a, b) => a[2] - b[2]);
+}
+
+/**
+ * Whether the word starting at index is negated: a negator comes before it in the same clause, with at
+ * most four words of NEGATED_THROUGH in between.
+ * @param {string} norm
+ * @param {number} at index of the space before the word
+ */
+function negated(norm, at) {
+  const before = norm.slice(0, at).trim().split(" ").reverse();
+  for (const [i, word] of before.entries()) {
+    if (NEGATORS.has(word)) return true;
+    if (i >= 4 || !NEGATED_THROUGH.has(word)) return false;
+  }
+  return false;
+}
+
+/**
+ * normalize, keeping clause punctuation as a CLAUSE token that matches no word.
  * @param {string} text
- * @returns {{ filters: Filters, words: Record<string, string> }}
+ */
+function normalizeClauses(text) {
+  const clauses = text.split(/[,.;:!?¿¡()]+/).map((clause) => normalize(clause).trim()).filter(Boolean);
+  return ` ${clauses.join(` ${CLAUSE} `)} `;
+}
+
+/**
+ * Read filters from a request in plain words. Only words in the fixed lists count. Words the search
+ * recognizes but cannot use (a negated filter, a second kind of help or day, a time of day) are
+ * listed in unread, so the visitor is told instead of the words being dropped or turned around.
+ * @param {string} text
+ * @returns {{ filters: Filters, words: Record<string, string>, unread: Array<{ kind: string, word: string, reason: string }> }}
  */
 export function parseQuery(text) {
-  const norm = normalize(text);
+  const norm = normalizeClauses(text);
   /** @type {Filters} */
   const filters = {};
   /** @type {Record<string, string>} */
   const words = {};
-  const category = earliest(norm, CATEGORY_WORDS);
-  if (category) [filters.category, words.category] = category;
-  const day = earliest(norm, DAY_WORDS);
-  if (day) [filters.day, words.day] = day;
-  const language = earliest(norm, LANGUAGE_WORDS);
-  if (language) [filters.language, words.language] = language;
-  for (const pattern of NO_ID) {
-    const match = pattern.exec(norm);
-    if (match) {
-      filters.noId = true;
-      words.no_id = match[0].trim();
-      break;
+  /** @type {Array<{ kind: string, word: string, reason: string, at: number }>} */
+  const unread = [];
+  /** @type {Array<["category" | "day" | "language", Record<string, string[]>]>} */
+  const kinds = [["category", CATEGORY_WORDS], ["day", DAY_WORDS], ["language", LANGUAGE_WORDS]];
+  for (const [kind, lists] of kinds) {
+    for (const [key, word, at] of allMatches(norm, lists)) {
+      if (negated(norm, at)) unread.push({ kind, word, reason: REASONS.negated, at });
+      else if (filters[kind] === undefined) {
+        /** @type {Record<string, string>} */ (filters)[kind] = key;
+        words[kind] = word;
+      } else if (filters[kind] !== key && !unread.some((u) => u.kind === kind && u.word === word)) {
+        unread.push({ kind, word, reason: REASONS[/** @type {"second_category" | "second_day" | "second_language"} */ (`second_${kind}`)], at });
+      }
     }
   }
-  return { filters, words };
+  for (const [, word, at] of allMatches(norm, { weekend: ["weekend", "weekends", "fin de semana", "fines de semana"] })) {
+    unread.push({ kind: "day", word, reason: negated(norm, at) ? REASONS.negated : REASONS.weekend, at });
+  }
+  for (const pattern of NO_ID) {
+    const match = pattern.exec(norm);
+    if (!match) continue;
+    if (negated(norm, match.index)) unread.push({ kind: "no_id", word: match[0].trim(), reason: REASONS.negated, at: match.index });
+    else {
+      filters.noId = true;
+      words.no_id = match[0].trim();
+    }
+    break;
+  }
+  for (const [word, at] of allMatches(norm, { time: TIME_WORDS }).map(([, w, i]) => /** @type {const} */ ([w, i]))) {
+    if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: REASONS.time, at });
+  }
+  for (const [, , at] of allMatches(norm, { manana: ["manana"] })) {
+    // "esta mañana" is this morning: today, read above, with a time of day the search does not use.
+    if (norm.slice(0, at).endsWith(" esta")) unread.push({ kind: "time", word: "mañana", reason: REASONS.time, at });
+    else unread.push({ kind: "day", word: "mañana", reason: REASONS.manana, at });
+  }
+  unread.sort((a, b) => a.at - b.at);
+  return { filters, words, unread: unread.map(({ kind, word, reason }) => ({ kind, word, reason })) };
 }
 
 /**
@@ -135,6 +237,18 @@ export function weekday(now, timeZone) {
   const key = short.slice(0, 3);
   if (!DAYS.includes(key)) throw new Error(`Unexpected weekday ${short}`);
   return key;
+}
+
+/**
+ * The day of the week that today or tomorrow is in a time zone. Tomorrow is the next day of the week,
+ * not 24 hours later, which lands on the wrong day on the nights the clocks change.
+ * @param {"today" | "tomorrow"} which
+ * @param {Date} now
+ * @param {string} timeZone
+ */
+export function relativeDay(which, now, timeZone) {
+  const today = weekday(now, timeZone);
+  return which === "today" ? today : DAYS[(DAYS.indexOf(today) + 1) % DAYS.length];
 }
 
 /**
@@ -151,12 +265,12 @@ function readCategory(value) {
 
 /**
  * @param {unknown} value
- * @returns {string | null} a day key, "today" or "tomorrow"
+ * @returns {string | null} a day key, "today", "tomorrow" or "now"
  */
 function readDay(value) {
   if (typeof value !== "string") return null;
   const v = value.trim().toLowerCase();
-  if (DAYS.includes(v) || v === "today" || v === "tomorrow") return v;
+  if (DAYS.includes(v) || v === "today" || v === "tomorrow" || v === "now") return v;
   return earliest(normalize(v), DAY_WORDS)?.[0] ?? null;
 }
 
@@ -208,29 +322,40 @@ export function interpret(args, clock) {
     interpreted.push({ filter: "category", value: category.value, label: CATEGORIES[category.value], from: category.from });
   }
   const day = pick("day", readDay);
-  if (day) {
-    const key = day.value === "today" ? weekday(clock.now, clock.timeZone)
-      : day.value === "tomorrow" ? weekday(new Date(clock.now.getTime() + 864e5), clock.timeZone)
-        : day.value;
+  if (day?.value === "now") {
+    // Open at this moment, on each organization's own clock, including the hours after midnight of a night.
+    filters.at = clock.now;
+    interpreted.push({ filter: "day", value: "now", label: "Open now", from: day.from });
+  } else if (day) {
+    const isRelative = day.value === "today" || day.value === "tomorrow";
+    const key = isRelative ? relativeDay(/** @type {"today" | "tomorrow"} */ (day.value), clock.now, clock.timeZone) : day.value;
     filters.day = key;
+    // Each organization's today is resolved again in its own time zone when the services are matched.
+    if (isRelative) filters.relative = { day: /** @type {"today" | "tomorrow"} */ (day.value), now: clock.now };
     const relative = day.value === "today" || day.value === "tomorrow" ? ` (${day.value}, in ${clock.timeZone})` : "";
-    interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from });
+    interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from, ...(isRelative ? { relative: /** @type {"today" | "tomorrow"} */ (day.value) } : {}) });
   }
   const language = pick("language", readLanguage);
   if (language) {
     filters.language = language.value;
     interpreted.push({ filter: "language", value: language.value, label: LANGUAGES[language.value], from: language.from });
   }
+  // What the words said but the search could not use, unless a field the caller set replaced it.
+  const given = (/** @type {string} */ kind) => {
+    const v = /** @type {Record<string, unknown>} */ (args)[kind];
+    return v !== undefined && v !== null && v !== "";
+  };
+  const unread = parsed.unread.filter((u) => !given(u.kind)).map((u) => ({ field: "query", value: u.word, reason: u.reason }));
   if (args.no_id === true) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: "the no_id field" });
   } else if (args.no_id !== undefined && args.no_id !== false && args.no_id !== null) {
-    ignored.push({ field: "no_id", value: String(args.no_id), reason: "must be true or false" });
+    ignored.push({ field: "no_id", value: String(args.no_id), reason: REASONS.not_boolean });
   } else if (args.no_id !== false && parsed.filters.noId) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: `your words: "${parsed.words.no_id}"` });
   }
-  return { filters, interpreted, ignored };
+  return { filters, interpreted, ignored: [...ignored, ...unread] };
 }
 
 /**
@@ -242,15 +367,18 @@ export function match(sites, filters) {
   /** @type {Array<Result & { first: number }>} */
   const out = [];
   for (const { source, facts } of sites) {
+    const day = filters.relative ? relativeDay(filters.relative.day, filters.relative.now, facts.timezone) : filters.day;
+    const clock = filters.at ? localClock(filters.at, facts.timezone) : null;
+    /** Whether a published opening (one day's part of an opening) is what the visitor asked for. */
+    const wanted = (/** @type {import("./schema.js").Hours} */ part) => (clock ? isOpenAt(part, clock) : !day || part.day === day);
     for (const service of facts.services) {
       if (filters.category && service.category !== filters.category) continue;
       if (filters.language && !service.languages.includes(filters.language)) continue;
       if (filters.noId && service.id_required) continue;
-      const hours = service.hours
-        .filter((h) => !filters.day || h.day === filters.day)
-        .slice()
-        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open));
+      // An overnight opening is shown whole when either of its days, or the time now, falls in it.
+      const hours = openings(service.hours).filter((o) => o.parts.some(wanted));
       if (!hours.length) continue;
+      const starts = hours.flatMap((o) => o.parts.filter(wanted)).map((p) => DAYS.indexOf(p.day) * 1440 + minutes(p.open));
       out.push({
         org_id: facts.org.id,
         org_name: facts.org.name,
@@ -259,7 +387,10 @@ export function match(sites, filters) {
         category: service.category,
         category_label: CATEGORIES[service.category],
         description: service.description,
-        hours: hours.map((h) => ({ day: h.day, day_label: DAY_NAMES[h.day], open: h.open, close: h.close })),
+        hours: hours.map((h) => ({
+          day: h.day, day_label: DAY_NAMES[h.day], open: h.open, close: h.close,
+          ...(h.close_day ? { close_day: h.close_day, close_day_label: DAY_NAMES[h.close_day] } : {}),
+        })),
         languages: service.languages.map((code) => LANGUAGES[code]),
         id_required: service.id_required,
         cost: COSTS[service.cost],
@@ -271,11 +402,11 @@ export function match(sites, filters) {
         source,
         updated: facts.updated,
         sample: facts.org.sample,
-        first: DAYS.indexOf(hours[0].day) * 1440 + Number(hours[0].open.slice(0, 2)) * 60 + Number(hours[0].open.slice(3)),
+        first: Math.min(...starts),
       });
     }
   }
-  out.sort((a, b) => (filters.day ? a.first - b.first : 0) || a.org_name.localeCompare(b.org_name) || a.service_name.localeCompare(b.service_name));
+  out.sort((a, b) => (filters.day || filters.at ? a.first - b.first : 0) || a.org_name.localeCompare(b.org_name) || a.service_name.localeCompare(b.service_name));
   return out.map(({ first: _first, ...result }) => result);
 }
 
@@ -289,13 +420,29 @@ export function match(sites, filters) {
 export function findServices(sites, args, options = {}) {
   const clock = { now: options.now ?? new Date(), timeZone: options.timeZone ?? "America/Los_Angeles" };
   const { filters, interpreted, ignored } = interpret(args ?? {}, clock);
+  const relative = filters.relative;
+  if (relative) {
+    // Each organization's today is its own; when that is not one day for all of them, say which day it is where.
+    /** @type {Map<string, string[]>} */
+    const zonesByDay = new Map();
+    for (const zone of new Set([clock.timeZone, ...sites.map((s) => s.facts.timezone)])) {
+      const key = relativeDay(relative.day, relative.now, zone);
+      zonesByDay.set(key, [...(zonesByDay.get(key) ?? []), zone]);
+    }
+    const applied = interpreted.find((a) => a.filter === "day");
+    if (applied) applied.days_by_zone = [...zonesByDay].map(([day, zones]) => ({ day, zones }));
+    if (zonesByDay.size > 1 && applied) {
+      const which = relative.day === "today" ? "Today" : "Tomorrow";
+      applied.label = `${which}: ${[...zonesByDay].map(([key, zones]) => `${DAY_NAMES[key]} in ${zones.join(" and ")}`).join(", ")}`;
+    }
+  }
   const results = match(sites, filters);
   /** @type {Relaxation[]} */
   const closest = [];
   if (!results.length) {
     for (const applied of interpreted) {
       const key = applied.filter === "no_id" ? "noId" : applied.filter;
-      const loosened = { ...filters, [key]: undefined };
+      const loosened = { ...filters, [key]: undefined, ...(key === "day" ? { relative: undefined, at: undefined } : {}) };
       const count = match(sites, loosened).length;
       if (count) closest.push({ without: applied.filter, label: applied.label, count });
     }

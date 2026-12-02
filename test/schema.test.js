@@ -90,6 +90,28 @@ test("rejects hidden characters: bidirectional controls, zero-width characters a
   }
 });
 
+test("rejects the other invisible characters too: interlinear annotation marks, the Arabic letter mark, line separators, the soft hyphen, blank fillers and supplementary variation selectors", () => {
+  const invisible = ["\ufff9", "\ufffa", "\ufffb", "\u061c", "\u2028", "\u2029", "\u00ad", "\u034f", "\u115f", "\u1160", "\u17b4", "\u180e", "\u2065", "\u2800", "\u3164", "\uffa0", "\u{e0100}", "\u{1bca0}"];
+  for (const hidden of invisible) {
+    assert.ok(problemsAfter((d) => (d.services[0].notes = `Bring a bag${hidden}today`)).includes("$.services[0].notes contains hidden or control characters."), `U+${hidden.codePointAt(0)?.toString(16)}`);
+  }
+  const ok = valid();
+  ok.services[0].notes = "Café, 食物, ❤️ and a non-breaking\u00a0space are fine.";
+  assert.equal(validateFacts(ok).ok, true, "accents, other scripts, emoji with their variation selector and visible spaces pass");
+});
+
+test("a zero-width non-joiner or joiner between two letters, which Persian and Indic scripts need, passes; anywhere else it is rejected", () => {
+  const persian = valid();
+  persian.services[0].notes = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u0646\u0627\u0646";
+  assert.equal(validateFacts(persian).ok, true, "Persian with a non-joiner inside a word");
+  const hindi = valid();
+  hindi.services[0].notes = "\u0915\u094d\u200d\u0937";
+  assert.equal(validateFacts(hindi).ok, true, "Devanagari with a joiner after a virama");
+  for (const notes of ["a\u200c\u200cb", "\u200cab", "ab\u200c", "a \u200c b", "a\u200d\u200bb"]) {
+    assert.ok(problemsAfter((d) => (d.services[0].notes = notes)).includes("$.services[0].notes contains hidden or control characters."), JSON.stringify(notes));
+  }
+});
+
 test("checks phone and website formats", () => {
   assert.ok(problemsAfter((d) => (d.org.phone = "call us")).includes("$.org.phone may hold only digits, spaces and + ( ) . / -."));
   for (const website of ["javascript:alert(1)", "ftp://x.example", "https://user:pw@x.example", "not a url"]) {
@@ -123,7 +145,11 @@ test("checks opening hours: day, format, order and overlaps", () => {
   assert.ok(hours([]).includes("$.services[0].hours must list at least one opening."));
   assert.ok(hours([{ day: "saturday", open: "09:00", close: "10:00" }])[0].startsWith("$.services[0].hours[0].day must be one of"));
   assert.ok(hours([{ day: "sat", open: "9:00", close: "10:00" }]).includes("$.services[0].hours[0].open must be a 24-hour time written HH:MM."));
-  assert.ok(hours([{ day: "sat", open: "09:00", close: "24:00" }]).includes("$.services[0].hours[0].close must be a 24-hour time written HH:MM."));
+  assert.ok(hours([{ day: "sat", open: "09:00", close: "24:30" }]).includes("$.services[0].hours[0].close must be a 24-hour time written HH:MM, or 24:00 for midnight."));
+  assert.ok(hours([{ day: "sat", open: "24:00", close: "24:00" }]).includes("$.services[0].hours[0].open must be a 24-hour time written HH:MM."), "24:00 only ends a day");
+  const midnight = valid();
+  midnight.services[0].hours = [{ day: "sat", open: "18:00", close: "24:00" }, { day: "sat", open: "09:00", close: "12:00" }];
+  assert.equal(validateFacts(midnight).ok, true, "an opening may run until midnight, written 24:00");
   assert.ok(hours([{ day: "sat", open: "10:00", close: "10:00" }]).includes("$.services[0].hours[0] must close after it opens on the same day."));
   assert.ok(hours([{ day: "sat", open: "09:00", close: "11:00" }, { day: "sat", open: "10:30", close: "12:00" }]).includes("$.services[0].hours[1] overlaps another opening on the same day."));
   const ok = valid();
