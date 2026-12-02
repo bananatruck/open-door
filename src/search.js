@@ -3,17 +3,20 @@
 // so the cards on the page are the organizations' own facts whatever an agent writes in the chat.
 
 import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js";
+import { isOpenAt, localClock, openings } from "./hours.js";
+import { minutes } from "./schema.js";
 
 /**
  * @typedef {import("./schema.js").Facts} Facts
  * @typedef {{ source: string, facts: Facts }} Site
  * @typedef {{ query?: unknown, category?: unknown, day?: unknown, language?: unknown, no_id?: unknown }} SearchArgs
- * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, language?: string, noId?: boolean }} Filters
+ * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, at?: Date, language?: string, noId?: boolean }} Filters
  * @typedef {{ filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string }} Applied
  * @typedef {{ field: string, value: string, reason: string }} Ignored
  * @typedef {{
  *   org_id: string, org_name: string, service_id: string, service_name: string, category: string,
- *   category_label: string, description: string, hours: { day: string, day_label: string, open: string, close: string }[],
+ *   category_label: string, description: string,
+ *   hours: { day: string, day_label: string, open: string, close: string, close_day?: string, close_day_label?: string }[],
  *   languages: string[], id_required: boolean, cost: string, eligibility: string, notes: string,
  *   address: string, phone: string, website: string, source: string, updated: string, sample: boolean
  * }} Result
@@ -42,6 +45,7 @@ const DAY_WORDS = /** @type {Record<string, string[]>} */ ({
   sun: ["sunday", "sundays", "domingo"],
   today: ["today", "tonight", "hoy"],
   tomorrow: ["tomorrow"],
+  now: ["now", "ahora"],
 });
 
 const LANGUAGE_WORDS = /** @type {Record<string, string[]>} */ ({
@@ -112,7 +116,7 @@ const NEGATED_THROUGH = new Set([
 /** Stands for clause punctuation in the text parseQuery reads, so a negative does not reach past it. */
 const CLAUSE = "|";
 /** Times the search cannot filter by, since it lists every opening on a day. */
-const TIME_WORDS = ["now", "morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
+const TIME_WORDS = ["morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
 const NOT_A_TIME = "times of day are not searched; every opening that day is listed";
 
 /**
@@ -242,12 +246,12 @@ function readCategory(value) {
 
 /**
  * @param {unknown} value
- * @returns {string | null} a day key, "today" or "tomorrow"
+ * @returns {string | null} a day key, "today", "tomorrow" or "now"
  */
 function readDay(value) {
   if (typeof value !== "string") return null;
   const v = value.trim().toLowerCase();
-  if (DAYS.includes(v) || v === "today" || v === "tomorrow") return v;
+  if (DAYS.includes(v) || v === "today" || v === "tomorrow" || v === "now") return v;
   return earliest(normalize(v), DAY_WORDS)?.[0] ?? null;
 }
 
@@ -299,7 +303,11 @@ export function interpret(args, clock) {
     interpreted.push({ filter: "category", value: category.value, label: CATEGORIES[category.value], from: category.from });
   }
   const day = pick("day", readDay);
-  if (day) {
+  if (day?.value === "now") {
+    // Open at this moment, on each organization's own clock, including the hours after midnight of a night.
+    filters.at = clock.now;
+    interpreted.push({ filter: "day", value: "now", label: "Open now", from: day.from });
+  } else if (day) {
     const isRelative = day.value === "today" || day.value === "tomorrow";
     const key = isRelative ? relativeDay(/** @type {"today" | "tomorrow"} */ (day.value), clock.now, clock.timeZone) : day.value;
     filters.day = key;
@@ -341,15 +349,17 @@ export function match(sites, filters) {
   const out = [];
   for (const { source, facts } of sites) {
     const day = filters.relative ? relativeDay(filters.relative.day, filters.relative.now, facts.timezone) : filters.day;
+    const clock = filters.at ? localClock(filters.at, facts.timezone) : null;
+    /** Whether a published opening (one day's part of an opening) is what the visitor asked for. */
+    const wanted = (/** @type {import("./schema.js").Hours} */ part) => (clock ? isOpenAt(part, clock) : !day || part.day === day);
     for (const service of facts.services) {
       if (filters.category && service.category !== filters.category) continue;
       if (filters.language && !service.languages.includes(filters.language)) continue;
       if (filters.noId && service.id_required) continue;
-      const hours = service.hours
-        .filter((h) => !day || h.day === day)
-        .slice()
-        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open));
+      // An overnight opening is shown whole when either of its days, or the time now, falls in it.
+      const hours = openings(service.hours).filter((o) => o.parts.some(wanted));
       if (!hours.length) continue;
+      const starts = hours.flatMap((o) => o.parts.filter(wanted)).map((p) => DAYS.indexOf(p.day) * 1440 + minutes(p.open));
       out.push({
         org_id: facts.org.id,
         org_name: facts.org.name,
@@ -358,7 +368,10 @@ export function match(sites, filters) {
         category: service.category,
         category_label: CATEGORIES[service.category],
         description: service.description,
-        hours: hours.map((h) => ({ day: h.day, day_label: DAY_NAMES[h.day], open: h.open, close: h.close })),
+        hours: hours.map((h) => ({
+          day: h.day, day_label: DAY_NAMES[h.day], open: h.open, close: h.close,
+          ...(h.close_day ? { close_day: h.close_day, close_day_label: DAY_NAMES[h.close_day] } : {}),
+        })),
         languages: service.languages.map((code) => LANGUAGES[code]),
         id_required: service.id_required,
         cost: COSTS[service.cost],
@@ -370,11 +383,11 @@ export function match(sites, filters) {
         source,
         updated: facts.updated,
         sample: facts.org.sample,
-        first: DAYS.indexOf(hours[0].day) * 1440 + Number(hours[0].open.slice(0, 2)) * 60 + Number(hours[0].open.slice(3)),
+        first: Math.min(...starts),
       });
     }
   }
-  out.sort((a, b) => (filters.day ? a.first - b.first : 0) || a.org_name.localeCompare(b.org_name) || a.service_name.localeCompare(b.service_name));
+  out.sort((a, b) => (filters.day || filters.at ? a.first - b.first : 0) || a.org_name.localeCompare(b.org_name) || a.service_name.localeCompare(b.service_name));
   return out.map(({ first: _first, ...result }) => result);
 }
 
@@ -409,7 +422,7 @@ export function findServices(sites, args, options = {}) {
   if (!results.length) {
     for (const applied of interpreted) {
       const key = applied.filter === "no_id" ? "noId" : applied.filter;
-      const loosened = { ...filters, [key]: undefined, ...(key === "day" ? { relative: undefined } : {}) };
+      const loosened = { ...filters, [key]: undefined, ...(key === "day" ? { relative: undefined, at: undefined } : {}) };
       const count = match(sites, loosened).length;
       if (count) closest.push({ without: applied.filter, label: applied.label, count });
     }

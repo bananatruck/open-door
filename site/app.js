@@ -56,7 +56,7 @@ function card(r) {
   head.append(el("h3", r.service_name), el("span", r.category_label, { class: "tag" }));
   article.append(head, el("p", r.org_name, { class: "org" }));
   const hours = el("ul", "", { class: "hours", "aria-label": "Opening hours" });
-  for (const h of r.hours) hours.append(el("li", `${h.day_label} ${h.open} to ${h.close}`));
+  for (const h of r.hours) hours.append(el("li", `${h.day_label} ${h.open} to ${h.close_day_label ? `${h.close_day_label} ` : ""}${h.close}`));
   article.append(hours);
   const facts = el("ul", "", { class: "facts" });
   facts.append(
@@ -169,7 +169,7 @@ function renderOrgs(directory) {
 
 function setupForm() {
   fillSelect($("#f-category", HTMLSelectElement), CATEGORIES);
-  fillSelect($("#f-day", HTMLSelectElement), { today: "Today", tomorrow: "Tomorrow", ...Object.fromEntries(DAYS.map((d) => [d, DAY_NAMES[d]])) });
+  fillSelect($("#f-day", HTMLSelectElement), { now: "Open now", today: "Today", tomorrow: "Tomorrow", ...Object.fromEntries(DAYS.map((d) => [d, DAY_NAMES[d]])) });
   fillSelect($("#f-language", HTMLSelectElement), LANGUAGES);
   const form = $("#search", HTMLFormElement);
   form.addEventListener("submit", (event) => {

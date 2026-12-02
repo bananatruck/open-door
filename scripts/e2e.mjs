@@ -183,6 +183,32 @@ async function main() {
         `${label}: without its directory the help desk says so, and searching reports it instead of throwing (${JSON.stringify({ lostErrors, agentAnswer })})`);
       await lost.close();
 
+      // An overnight shelter, published as two openings a night, at 02:00 on a Saturday on the organization's clock.
+      const night = await context.newPage();
+      await night.clock.setFixedTime(new Date("2026-12-05T10:00:00Z"));
+      await night.route(`${ORGS}riverside-commons/services.json`, async (route) => {
+        const facts = await (await route.fetch()).json();
+        facts.services.push({
+          id: "night-beds", name: "Night beds", category: "shelter", description: "", eligibility: "", notes: "", languages: ["en"], id_required: false, cost: "free",
+          hours: [{ day: "fri", open: "20:00", close: "24:00" }, { day: "sat", open: "00:00", close: "06:00" }, { day: "sat", open: "20:00", close: "24:00" }, { day: "sun", open: "00:00", close: "06:00" }],
+        });
+        await route.fulfill({ json: facts });
+      });
+      await night.goto(HUB);
+      await night.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      await night.selectOption("#f-category", "shelter");
+      await night.selectOption("#f-day", "now");
+      await night.click("#search button[type=submit]");
+      await night.waitForSelector("#results .card");
+      const nowHours = await night.locator("#results .card .hours li").allInnerTexts();
+      await night.selectOption("#f-day", "sat");
+      await night.click("#search button[type=submit]");
+      await night.waitForFunction(() => document.querySelectorAll("#results .card .hours li").length === 2);
+      const satHours = await night.locator("#results .card .hours li").allInnerTexts();
+      check(JSON.stringify(nowHours) === JSON.stringify(["Friday 20:00 to Saturday 06:00"]) && JSON.stringify(satHours) === JSON.stringify(["Friday 20:00 to Saturday 06:00", "Saturday 20:00 to Sunday 06:00"]),
+        `${label}: at 02:00 an overnight shelter is open now as one night, and Saturday lists both nights it touches (${JSON.stringify({ nowHours, satHours })})`);
+      await night.close();
+
       await page.selectOption("#f-category", "food");
       await page.selectOption("#f-day", "sat");
       await page.selectOption("#f-language", "es");

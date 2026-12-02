@@ -87,7 +87,7 @@ test("a second kind of help or day, and times the search cannot read, are report
     { field: "query", value: "sunday", reason: "only one day is searched at a time; search again for it" },
     { field: "query", value: "morning", reason: "times of day are not searched; every opening that day is listed" },
   ]);
-  assert.deepEqual(interpret({ query: "Is the clinic open now?" }, SATURDAY).ignored, [{ field: "query", value: "now", reason: "times of day are not searched; every opening that day is listed" }]);
+  assert.deepEqual(interpret({ query: "Is the clinic open this evening?" }, SATURDAY).ignored, [{ field: "query", value: "evening", reason: "times of day are not searched; every opening that day is listed" }]);
   assert.deepEqual(interpret({ query: "comida mañana" }, SATURDAY).ignored, [{ field: "query", value: "mañana", reason: "can mean tomorrow or morning, so no day was set from it" }]);
   assert.deepEqual(interpret({ query: "food or clothes", category: "clothing" }, SATURDAY).ignored, [], "a field the caller set replaces what the words said");
 });
@@ -234,4 +234,82 @@ test("words outside the fixed lists are neither used nor reported, as the find_s
   assert.deepEqual(out.ignored, [], "diapers and baby are not in any list, so nothing reports them");
   const actions = await readFile(join(ROOT, "site", "site-actions.js"), "utf8");
   assert.match(actions, /words outside its fixed English and Spanish lists are neither used nor reported/);
+});
+
+/**
+ * A shelter in a time zone, open Friday and Saturday nights from 20:00 to 06:00, published as two openings each.
+ * @param {string} timezone
+ */
+function shelter(timezone, id = "night-shelter") {
+  return {
+    source: `https://${id}.example/services.json`,
+    facts: /** @type {import("../src/schema.js").Facts} */ ({
+      version: 1, updated: "2026-12-01", timezone,
+      org: { id, name: id, address: "1 Main Street", phone: "", website: "", sample: true },
+      services: [{
+        id: "beds", name: "Beds", category: "shelter", description: "", eligibility: "", notes: "", languages: ["en"], id_required: false, cost: "free",
+        hours: [
+          { day: "fri", open: "20:00", close: "24:00" }, { day: "sat", open: "00:00", close: "06:00" },
+          { day: "sat", open: "20:00", close: "24:00" }, { day: "sun", open: "00:00", close: "06:00" },
+        ],
+      }],
+    }),
+  };
+}
+const LA = "America/Los_Angeles";
+/** @param {import("../src/search.js").SearchOutput} out */
+const spans = (out) => out.results.map((r) => r.hours.map((h) => `${h.day} ${h.open}-${h.close_day ?? h.day} ${h.close}`));
+
+test("an overnight opening is shown as one opening, and a day matches it before and after midnight", () => {
+  const sites = [shelter(LA)];
+  const saturday = findServices(sites, { query: "shelter on Saturday" }, SATURDAY);
+  assert.deepEqual(spans(saturday), [["fri 20:00-sat 06:00", "sat 20:00-sun 06:00"]], "Saturday holds the end of Friday night and the start of Saturday night");
+  assert.deepEqual(saturday.results[0].hours[0], { day: "fri", day_label: "Friday", open: "20:00", close: "06:00", close_day: "sat", close_day_label: "Saturday" });
+  assert.deepEqual(spans(findServices(sites, { query: "shelter on Friday" }, SATURDAY)), [["fri 20:00-sat 06:00"]]);
+  assert.deepEqual(spans(findServices(sites, {}, SATURDAY)), [["fri 20:00-sat 06:00", "sat 20:00-sun 06:00"]], "with no day, each night is listed once");
+  // Saturday 02:00 in Los Angeles: tonight is still Friday night's stay, and Saturday night is still to come.
+  const twoAm = { now: new Date("2026-12-05T10:00:00Z"), timeZone: LA };
+  assert.deepEqual(spans(findServices(sites, { query: "a bed tonight" }, twoAm)), [["fri 20:00-sat 06:00", "sat 20:00-sun 06:00"]]);
+});
+
+test("open now finds the overnight opening after midnight, in the organization's own time zone", () => {
+  const sites = [shelter(LA)];
+  const at = (/** @type {string} */ iso, /** @type {string} */ query = "shelter open now") => findServices(sites, { query }, { now: new Date(iso), timeZone: LA });
+  const twoAm = at("2026-12-05T10:00:00Z");
+  assert.deepEqual(twoAm.interpreted.find((a) => a.filter === "day"), { filter: "day", value: "now", label: "Open now", from: 'your words: "now"' });
+  assert.deepEqual(spans(twoAm), [["fri 20:00-sat 06:00"]], "02:00 Saturday is inside Friday night");
+  assert.deepEqual(twoAm.ignored, [], "now is used, not reported");
+  assert.deepEqual(spans(at("2026-12-05T05:30:00Z")), [["fri 20:00-sat 06:00"]], "21:30 Friday");
+  assert.deepEqual(spans(at("2026-12-05T14:00:00Z")), [], "06:00 Saturday is closing time");
+  assert.deepEqual(spans(at("2026-12-05T03:59:00Z")), [], "19:59 Friday, before opening");
+  assert.deepEqual(spans(at("2026-12-05T04:00:00Z")), [["fri 20:00-sat 06:00"]], "20:00 Friday, opening time");
+  assert.deepEqual(spans(at("2026-12-05T10:00:00Z", "¿hay un albergue abierto ahora?")), [["fri 20:00-sat 06:00"]]);
+  assert.deepEqual(spans(at("2026-12-05T10:00:00Z", "I need a bed right now")), [["fri 20:00-sat 06:00"]]);
+  const none = at("2026-12-05T18:00:00Z");
+  assert.deepEqual(none.closest, [{ without: "day", label: "Open now", count: 1 }], "when nothing is open, dropping now is offered");
+});
+
+test("open now and tonight on the nights the clocks change", () => {
+  const sites = [shelter(LA)];
+  const at = (/** @type {string} */ iso, /** @type {string} */ query) => spans(findServices(sites, { query }, { now: new Date(iso), timeZone: LA }));
+  // Clocks go back at 02:00 on Sunday 2026-11-01: Saturday night runs 20:00 PDT to 06:00 PST, eleven hours.
+  assert.deepEqual(at("2026-11-01T08:30:00Z", "open now"), [["sat 20:00-sun 06:00"]], "the first 01:30");
+  assert.deepEqual(at("2026-11-01T09:30:00Z", "open now"), [["sat 20:00-sun 06:00"]], "the second 01:30");
+  assert.deepEqual(at("2026-11-01T13:59:00Z", "open now"), [["sat 20:00-sun 06:00"]], "05:59 PST");
+  assert.deepEqual(at("2026-11-01T14:00:00Z", "open now"), [], "06:00 PST, closed");
+  assert.deepEqual(at("2026-11-01T07:30:00Z", "tonight"), [["sat 20:00-sun 06:00"]], "00:30 Sunday: tonight is Sunday's, which holds the end of Saturday night");
+  // Clocks go forward at 02:00 on Sunday 2026-03-08: Saturday night runs 20:00 PST to 06:00 PDT, nine hours.
+  assert.deepEqual(at("2026-03-08T10:30:00Z", "open now"), [["sat 20:00-sun 06:00"]], "03:30 PDT");
+  assert.deepEqual(at("2026-03-08T12:59:00Z", "open now"), [["sat 20:00-sun 06:00"]], "05:59 PDT");
+  assert.deepEqual(at("2026-03-08T13:00:00Z", "open now"), [], "06:00 PDT, closed");
+  assert.deepEqual(at("2026-03-08T04:00:00Z", "open now"), [["sat 20:00-sun 06:00"]], "20:00 PST Saturday");
+});
+
+test("open now for an organization in another time zone uses its clock, not the help desk's", () => {
+  // 05:30Z on Saturday 2026-12-05 is 21:30 Friday in Los Angeles and 00:30 Saturday in New York.
+  const now = new Date("2026-12-05T05:30:00Z");
+  const sites = [shelter("America/New_York", "east"), shelter("Pacific/Honolulu", "island")];
+  const out = findServices(sites, { day: "now" }, { now, timeZone: LA });
+  assert.deepEqual(out.results.map((r) => r.org_id), ["east"], "19:30 Friday in Honolulu is before opening");
+  assert.deepEqual(spans(out), [["fri 20:00-sat 06:00"]]);
 });

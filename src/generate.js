@@ -2,7 +2,8 @@
 // and the hub's agent files. It follows the upstream agentify-website templates, and the build checks
 // every generated site with the upstream network builder, which must find nothing to change.
 
-import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES } from "./vocab.js";
+import { CATEGORIES, COSTS, DAY_NAMES, LANGUAGES } from "./vocab.js";
+import { openings } from "./hours.js";
 
 /**
  * @typedef {import("./schema.js").Facts} Facts
@@ -84,12 +85,12 @@ function oneLine(text) {
 }
 
 /**
+ * The hours in week order, with each overnight opening written as one: "Friday 21:00 to Saturday 07:00".
  * @param {import("./schema.js").Hours[]} hours
  */
 export function hoursText(hours) {
-  return [...hours]
-    .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open))
-    .map((h) => `${DAY_NAMES[h.day]} ${h.open}-${h.close}`)
+  return openings(hours)
+    .map((h) => (h.close_day ? `${DAY_NAMES[h.day]} ${h.open} to ${DAY_NAMES[h.close_day]} ${h.close}` : `${DAY_NAMES[h.day]} ${h.open}-${h.close}`))
     .join("; ");
 }
 
@@ -249,9 +250,8 @@ export function orgPage(facts) {
   const o = facts.org;
   const e = escapeHtml;
   const services = facts.services.map((s) => {
-    const rows = [...s.hours]
-      .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open))
-      .map((h) => `            <tr><th scope="row">${DAY_NAMES[h.day]}</th><td>${h.open} to ${h.close}</td></tr>`)
+    const rows = openings(s.hours)
+      .map((h) => `            <tr><th scope="row">${DAY_NAMES[h.day]}</th><td>${h.open} to ${h.close_day ? `${DAY_NAMES[h.close_day]} ` : ""}${h.close}</td></tr>`)
       .join("\n");
     const extra = [
       s.eligibility ? `          <p><strong>Who can come:</strong> ${e(s.eligibility)}</p>` : "",

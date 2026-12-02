@@ -4,7 +4,7 @@
 // The page (app.js) publishes globalThis.openDoor before it boots the runtime.
 
 const CATEGORY = ["food", "health", "hygiene", "clothing", "shelter", "legal", "learning"];
-const DAY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun", "today", "tomorrow"];
+const DAY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun", "today", "tomorrow", "now"];
 const LANGUAGE = ["en", "es", "zh", "tl", "vi", "ko", "km", "hy", "fa", "ar", "ru", "pt", "asl"];
 
 /** @returns {{ find(args: object): unknown, show(args: object): unknown }} */
@@ -32,7 +32,7 @@ export function registerActions(actions) {
       properties: {
         query: { type: "string", description: "The visitor's request in their own words. Filters are also read from it." },
         category: { type: "string", enum: CATEGORY, description: "What the visitor needs." },
-        day: { type: "string", enum: DAY, description: "The day the visitor wants to go." },
+        day: { type: "string", enum: DAY, description: "The day the visitor wants to go, or now for services open at this moment on each organization's own clock. An overnight opening is returned whole, with close_day set, for either of its days." },
         language: { type: "string", enum: LANGUAGE, description: "A language the visitor speaks, as a code." },
         no_id: { type: "boolean", description: "True when the visitor has no ID." },
       },
