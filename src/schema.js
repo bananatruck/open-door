@@ -35,11 +35,11 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // C0 and C1 controls other than tab and newline, every bidirectional control (including U+061C),
 // zero-width and other default-ignorable characters, line and paragraph separators, the soft hyphen,
 // characters that render as blank (Hangul fillers, the blank braille cell), the Unicode tag block and
-// the supplementary variation selectors: all can hide text from a reader but not from a model.
+// the supplementary variation selectors and the interlinear annotation marks, which a renderer may use to hide the annotation: all can hide text from a reader but not from a model.
 // The variation selectors U+FE00 to U+FE0F stay allowed, because emoji use them.
 // Each code point is matched on its own, which is the intent, so the misleading-class rule does not apply.
 // eslint-disable-next-line no-control-regex, no-misleading-character-class
-const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff0-\ufff8]|[\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/u;
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff0-\ufffb]|[\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/u;
 
 // Persian writes many words with a zero-width non-joiner inside them, and Indic scripts use the joiner
 // after a virama, so one of the two between letters (or a letter's mark) and a letter is part of the word.

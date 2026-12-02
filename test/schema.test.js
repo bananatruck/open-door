@@ -90,8 +90,8 @@ test("rejects hidden characters: bidirectional controls, zero-width characters a
   }
 });
 
-test("rejects the other invisible characters too: the Arabic letter mark, line separators, the soft hyphen, blank fillers and supplementary variation selectors", () => {
-  const invisible = ["\u061c", "\u2028", "\u2029", "\u00ad", "\u034f", "\u115f", "\u1160", "\u17b4", "\u180e", "\u2065", "\u2800", "\u3164", "\uffa0", "\u{e0100}", "\u{1bca0}"];
+test("rejects the other invisible characters too: interlinear annotation marks, the Arabic letter mark, line separators, the soft hyphen, blank fillers and supplementary variation selectors", () => {
+  const invisible = ["\ufff9", "\ufffa", "\ufffb", "\u061c", "\u2028", "\u2029", "\u00ad", "\u034f", "\u115f", "\u1160", "\u17b4", "\u180e", "\u2065", "\u2800", "\u3164", "\uffa0", "\u{e0100}", "\u{1bca0}"];
   for (const hidden of invisible) {
     assert.ok(problemsAfter((d) => (d.services[0].notes = `Bring a bag${hidden}today`)).includes("$.services[0].notes contains hidden or control characters."), `U+${hidden.codePointAt(0)?.toString(16)}`);
   }
