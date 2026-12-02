@@ -30,11 +30,11 @@ import { minutes } from "./schema.js";
 /** Words that name a category, matched as whole words after lowercasing and removing accents. */
 const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
   food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comer", "hambre", "comidas", "alimentos", "despensa", "despensas"],
-  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
+  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "dentist", "dental", "dentista", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
   hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "ducharme", "banarme", "lavanderia"],
   clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa", "abrigo", "abrigos", "chaqueta", "chaquetas", "zapatos"],
-  shelter: ["shelter", "bed", "beds", "housing", "albergue", "albergues", "refugio", "refugios", "vivienda"],
-  legal: ["legal", "lawyer", "eviction", "abogado", "abogados", "desalojo"],
+  shelter: ["shelter", "bed", "beds", "housing", "homeless", "sleep", "dormir", "sin hogar", "albergue", "albergues", "refugio", "refugios", "vivienda"],
+  legal: ["legal", "lawyer", "eviction", "evict", "evicted", "evicting", "landlord", "abogado", "abogados", "desalojo"],
   learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea", "tareas", "clase", "clases", "tutoria"],
 });
 

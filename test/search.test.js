@@ -348,3 +348,16 @@ test("parseQuery reads Spanish plural days and Spanish names of every language",
   for (const [word, code] of Object.entries(names)) assert.equal(parseQuery(`clínica que hable ${word}`).filters.language, code, word);
   assert.equal(parseQuery("clínica que hable árabe").filters.language, "ar", "accents are removed before matching");
 });
+
+test("parseQuery reads evicted, dentist, homeless and a place to sleep", () => {
+  const cases = {
+    "my landlord is evicting me": "legal",
+    "I got evicted": "legal",
+    "I need a dentist": "health",
+    "dental care": "health",
+    "I'm homeless": "shelter",
+    "a place to sleep tonight": "shelter",
+    "un lugar para dormir": "shelter",
+  };
+  for (const [text, category] of Object.entries(cases)) assert.equal(parseQuery(text).filters.category, category, text);
+});
