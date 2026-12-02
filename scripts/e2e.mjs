@@ -220,6 +220,10 @@ async function main() {
       check(await page.inputValue("#s0-cost") === "" && /Service 1, cost: choose what it costs/.test(await page.locator("#problems").innerText()),
         `${label}: the kit publishes no cost the volunteer did not choose`);
       check((await unnamedControls(page, "#kit-form")).length === 0, `${label}: every kit form control has a name`);
+      await page.fill("#org-name", "家庭食物银行");
+      await page.waitForFunction(() => /Organization id: the name has/.test(document.querySelector("#problems")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+      check(/Organization id: the name has no letters a to z or digits to make an id from, so type a short id/.test(await page.locator("#problems").innerText()),
+        `${label}: a name in another script asks the volunteer for a short id in plain words`);
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
       await axe(page, `${label} kit`);
