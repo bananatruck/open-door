@@ -208,3 +208,11 @@ test("parseQuery reads days in the plural and common ways to say hungry, eat, sh
   assert.equal(parseQuery("food without needing ID").filters.noId, true);
   assert.equal(parseQuery("free food").filters.noId, undefined);
 });
+
+test("words outside the fixed lists are neither used nor reported, as the find_services description says", async () => {
+  const out = findServices(await samples(), { query: "I need diapers for my baby" }, SATURDAY);
+  assert.deepEqual(out.interpreted, []);
+  assert.deepEqual(out.ignored, [], "diapers and baby are not in any list, so nothing reports them");
+  const actions = await readFile(join(ROOT, "site", "site-actions.js"), "utf8");
+  assert.match(actions, /words outside its fixed English and Spanish lists are neither used nor reported/);
+});

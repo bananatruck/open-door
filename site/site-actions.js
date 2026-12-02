@@ -21,8 +21,10 @@ export function registerActions(actions) {
     description:
       "Search the services that the organizations in this directory publish in their own services.json files. " +
       "Returns only matching services, each with hours, languages, whether ID is needed, cost, who can come, address, phone, " +
-      "the source URL and the date the organization last updated it, plus the filters applied, the words it could not use (ignored), and, when nothing matches, " +
-      "how many results dropping each filter would give. The page shows the same results as cards.",
+      "the source URL and the date the organization last updated it, plus the filters applied, the words it recognized but did not use with the reason (ignored), " +
+      "and, when nothing matches, how many results dropping each filter would give. The page shows the same results as cards. " +
+      "Only query words in its fixed English and Spanish lists are read; words outside its fixed English and Spanish lists are neither used nor reported, " +
+      "so set category, day, language and no_id yourself for anything the visitor asked.",
     effect: "read",
     inputSchema: {
       type: "object",
