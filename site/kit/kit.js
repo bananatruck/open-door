@@ -347,7 +347,9 @@ function fillExample() {
 }
 
 function setup() {
-  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "UTC"];
+  const listed = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York"];
+  // Browsers list only region zones; the schema also accepts UTC.
+  const zones = listed.includes("UTC") ? listed : [...listed, "UTC"];
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const tz = $("#org-timezone", HTMLSelectElement);
   for (const zone of zones) tz.append(new Option(zone.replaceAll("_", " "), zone));
