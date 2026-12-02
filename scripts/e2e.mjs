@@ -151,6 +151,24 @@ async function main() {
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       check(width <= viewport.width, `${label}: no horizontal scrolling (${width}px wide)`);
 
+      // A listed site that cannot be read is skipped with a visible note, and the rest of the help desk still works.
+      const broken = await context.newPage();
+      await broken.setViewportSize({ width: 320, height: 640 });
+      await broken.route(`${ORGS}riverside-commons/services.json`, (route) => route.abort());
+      // A long site address, as real ones are, which does not answer.
+      await broken.route(`${HUB}directory.json`, async (route) => {
+        const listed = await (await route.fetch()).json();
+        listed.sites.push({ url: `${ORGS}neighborhood-community-food-pantry-and-free-clothing-closet/` });
+        await route.fulfill({ json: listed });
+      });
+      await broken.goto(HUB);
+      await broken.waitForFunction(() => document.querySelectorAll("#orgs li").length === 2 && document.querySelectorAll("#skipped li").length === 2);
+      const skippedNote = await broken.locator("#skipped").innerText();
+      const brokenWidth = await broken.evaluate(() => document.documentElement.scrollWidth);
+      check(/riverside-commons\/: services\.json could not be read/.test(skippedNote) && brokenWidth <= 320,
+        `${label}: an unreadable site is skipped with a visible note that fits a 320px screen (${brokenWidth}px wide)`);
+      await broken.close();
+
       await page.selectOption("#f-category", "food");
       await page.selectOption("#f-day", "sat");
       await page.selectOption("#f-language", "es");
@@ -219,6 +237,8 @@ async function main() {
       await page.goto(`${ORGS}linden-street-pantry/`);
       await page.waitForFunction(() => /Assistant connected/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
       check(await page.locator(".service").count() === 2, `${label}: the organization page shows its 2 services without the assistant`);
+      const orgWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(orgWidth <= viewport.width, `${label}: the organization page has no horizontal scrolling (${orgWidth}px wide)`);
       await ask(page, "When are you open on Saturday?");
       const orgChat = await page.locator("#ns-msgs").innerText();
       check(/\(mock summary\)/.test(orgChat) && orgChat.includes("#get_services") && orgChat.includes("Grocery pantry"), `${label}: the organization's own assistant called website_get_services and got its facts`);
@@ -230,6 +250,8 @@ async function main() {
       await page.waitForFunction(() => /things? to fix/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.locator("#problems li").count() > 0, `${label}: the empty kit form lists what to fix`);
       check(await page.locator("#org-timezone option[value=UTC]").count() === 1, `${label}: the kit offers UTC, which the schema accepts`);
+      const kitWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(kitWidth <= viewport.width, `${label}: the kit has no horizontal scrolling (${kitWidth}px wide)`);
       check(await page.inputValue("#s0-cost") === "" && /Service 1, cost: choose what it costs/.test(await page.locator("#problems").innerText()),
         `${label}: the kit publishes no cost the volunteer did not choose`);
       check((await unnamedControls(page, "#kit-form")).length === 0, `${label}: every kit form control has a name`);
