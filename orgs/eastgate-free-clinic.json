@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "org": {
+    "id": "eastgate-free-clinic",
+    "name": "Eastgate Free Clinic",
+    "address": "90 Eastgate Road, Alder Creek (fictional sample)",
+    "phone": "555-0187",
+    "website": "",
+    "sample": true
+  },
+  "updated": "2026-11-28",
+  "timezone": "America/Los_Angeles",
+  "services": [
+    {
+      "id": "walk-in-clinic",
+      "name": "Walk-in clinic",
+      "category": "health",
+      "description": "A volunteer doctor or nurse sees you for colds, minor injuries, blood pressure checks and prescription refills.",
+      "hours": [
+        { "day": "tue", "open": "17:00", "close": "20:00" },
+        { "day": "thu", "open": "17:00", "close": "20:00" }
+      ],
+      "languages": ["en", "es", "vi"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Adults without health insurance.",
+      "notes": "First come, first served. Arrive early."
+    },
+    {
+      "id": "flu-shots",
+      "name": "Flu shots",
+      "category": "health",
+      "description": "Seasonal flu vaccine for adults and children over 6 months.",
+      "hours": [
+        { "day": "sat", "open": "10:00", "close": "13:00" }
+      ],
+      "languages": ["en", "vi"],
+      "id_required": true,
+      "cost": "free",
+      "eligibility": "Anyone over 6 months old.",
+      "notes": "Bring any photo ID."
+    }
+  ]
+}

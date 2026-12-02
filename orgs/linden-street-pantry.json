@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "org": {
+    "id": "linden-street-pantry",
+    "name": "Linden Street Pantry",
+    "address": "418 Linden Street, Alder Creek (fictional sample)",
+    "phone": "555-0142",
+    "website": "",
+    "sample": true
+  },
+  "updated": "2026-12-01",
+  "timezone": "America/Los_Angeles",
+  "services": [
+    {
+      "id": "groceries",
+      "name": "Grocery pantry",
+      "category": "food",
+      "description": "Pick up a bag of groceries: canned food, rice, beans, bread and fresh produce when we have it.",
+      "hours": [
+        { "day": "wed", "open": "16:00", "close": "18:30" },
+        { "day": "sat", "open": "09:00", "close": "12:00" }
+      ],
+      "languages": ["en", "es"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Anyone who needs food. No proof of address or income.",
+      "notes": "Bring a bag if you can."
+    },
+    {
+      "id": "hot-meal",
+      "name": "Sunday hot meal",
+      "category": "food",
+      "description": "A hot lunch served at tables. Vegetarian option every week.",
+      "hours": [
+        { "day": "sun", "open": "12:00", "close": "14:00" }
+      ],
+      "languages": ["en", "es", "tl"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Everyone is welcome.",
+      "notes": ""
+    }
+  ]
+}

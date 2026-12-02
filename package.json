@@ -1,0 +1,32 @@
+{
+  "name": "open-door",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turn a community organization's hours and services into a conforming agentic website, and link many into one neighborhood help desk.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test \"test/**/*.test.js\"",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "screenshots": "node scripts/e2e.mjs --screenshots",
+    "video": "node scripts/record-demo.mjs",
+    "lock-runtime": "node scripts/lock-runtime.mjs",
+    "check-upstream": "node scripts/check-upstream.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "axe-core": "4.11.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "playwright-core": "1.65.1",
+    "typescript": "~6.0.3"
+  }
+}

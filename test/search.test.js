@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { findServices, interpret, normalize, parseQuery, weekday } from "../src/search.js";
+import { ROOT } from "../scripts/runtime-files.mjs";
+
+/** @returns {Promise<import("../src/search.js").Site[]>} */
+async function samples() {
+  const sites = [];
+  for (const file of (await readdir(join(ROOT, "orgs"))).sort()) {
+    sites.push({ source: `https://example.test/orgs/${file}`, facts: JSON.parse(await readFile(join(ROOT, "orgs", file), "utf8")) });
+  }
+  return sites;
+}
+
+// Saturday 2026-12-05, 10:00 in Los Angeles.
+const SATURDAY = { now: new Date("2026-12-05T18:00:00Z"), timeZone: "America/Los_Angeles" };
+
+test("normalize lowercases, strips accents and apostrophes, and pads with spaces", () => {
+  assert.equal(normalize("Sábado, ESPAÑOL! I don't"), " sabado espanol i dont ");
+});
+
+test("parseQuery reads category, day, language and no-ID from plain words", () => {
+  const { filters, words } = parseQuery("Where can I get groceries on Saturday without ID? I speak Spanish.");
+  assert.deepEqual(filters, { category: "food", day: "sat", language: "es", noId: true });
+  assert.deepEqual(words, { category: "groceries", day: "saturday", language: "spanish", no_id: "without id" });
+});
+
+test("parseQuery reads Spanish words", () => {
+  assert.deepEqual(parseQuery("Necesito comida el sábado, sin identificación, hablo español").filters, { category: "food", day: "sat", language: "es", noId: true });
+});
+
+test("parseQuery matches whole words only", () => {
+  assert.deepEqual(parseQuery("I need a sandwich at the eatery").filters, {}, "'eat' inside 'eatery' is not a match");
+  assert.deepEqual(parseQuery("Is there an ideal place?").filters, {}, "'id' inside 'ideal' is not a match");
+});
+
+test("parseQuery takes the earliest category word when several appear", () => {
+  assert.equal(parseQuery("a shower and then lunch").filters.category, "hygiene");
+});
+
+test("parseQuery recognizes several ways to say no ID", () => {
+  for (const text of ["I don't have ID", "no id required", "I lost my identification", "without any papers", "sin papeles"]) {
+    assert.equal(parseQuery(text).filters.noId, true, text);
+  }
+  assert.equal(parseQuery("what ID do I need").filters.noId, undefined);
+});
+
+test("weekday uses the directory's time zone", () => {
+  const instant = new Date("2026-12-06T05:30:00Z"); // Saturday 21:30 in Los Angeles, Sunday in UTC
+  assert.equal(weekday(instant, "America/Los_Angeles"), "sat");
+  assert.equal(weekday(instant, "UTC"), "sun");
+});
+
+test("interpret resolves today and tomorrow, and says so", () => {
+  const today = interpret({ query: "food today" }, SATURDAY);
+  assert.equal(today.filters.day, "sat");
+  assert.equal(today.interpreted.find((a) => a.filter === "day")?.label, "Saturday (today, in America/Los_Angeles)");
+  assert.equal(interpret({ query: "food tomorrow" }, SATURDAY).filters.day, "sun");
+});
+
+test("structured fields win over the query, and unreadable fields are reported, not guessed", () => {
+  const out = interpret({ query: "groceries on Saturday", day: "tuesday", category: "pizza", language: "es" }, SATURDAY);
+  assert.equal(out.filters.day, "tue");
+  assert.equal(out.filters.category, "food", "falls back to the query when the field cannot be read");
+  assert.deepEqual(out.ignored, [{ field: "category", value: "pizza", reason: "not a known category" }]);
+  assert.equal(out.interpreted.find((a) => a.filter === "day")?.from, "the day field");
+  assert.equal(interpret({ no_id: "yes" }, SATURDAY).ignored[0].field, "no_id");
+  assert.equal(interpret({ query: "no id", no_id: false }, SATURDAY).filters.noId, undefined, "an explicit false wins");
+});
+
+test("the demo question finds exactly the two Saturday food services that need no ID and serve Spanish, earliest first", async () => {
+  const out = findServices(await samples(), { query: "Where can I get groceries on Saturday without ID? I speak Spanish." }, SATURDAY);
+  assert.deepEqual(out.results.map((r) => `${r.org_id}/${r.service_id}`), ["linden-street-pantry/groceries", "riverside-commons/produce-table"]);
+  assert.deepEqual(out.results[0].hours, [{ day: "sat", day_label: "Saturday", open: "09:00", close: "12:00" }]);
+  assert.equal(out.results[0].source, "https://example.test/orgs/linden-street-pantry.json");
+  assert.equal(out.results[0].updated, "2026-12-01");
+  assert.deepEqual(out.results[0].languages, ["English", "Spanish"]);
+  assert.equal(out.interpreted.length, 4);
+  assert.match(out.note, /fictional samples/);
+});
+
+test("the no-ID filter removes services that need ID", async () => {
+  const sites = await samples();
+  assert.deepEqual(findServices(sites, { query: "flu shots" }, SATURDAY).results.map((r) => r.service_id), ["flu-shots", "walk-in-clinic"]);
+  assert.deepEqual(findServices(sites, { query: "flu shots without id" }, SATURDAY).results.map((r) => r.service_id), ["walk-in-clinic"]);
+});
+
+test("with no filters every service is listed with all its hours, by organization then service", async () => {
+  const out = findServices(await samples(), {}, SATURDAY);
+  assert.equal(out.results.length, out.total_services);
+  assert.equal(out.total_services, 9);
+  assert.deepEqual(out.results.map((r) => r.org_name), [...out.results.map((r) => r.org_name)].sort());
+  assert.equal(out.results.find((r) => r.service_id === "showers")?.hours.length, 5);
+});
+
+test("when nothing matches, it lists which single filter to drop and how many results that gives", async () => {
+  const out = findServices(await samples(), { query: "a clinic on Saturday in Spanish" }, SATURDAY);
+  assert.equal(out.results.length, 0);
+  assert.deepEqual(out.closest, [
+    { without: "category", label: "Health care", count: 3 },
+    { without: "day", label: "Saturday", count: 1 },
+    { without: "language", label: "Spanish", count: 1 },
+  ]);
+});
+
+test("a site whose organization is not a sample does not get the fictional-sample note", async () => {
+  const [first] = await samples();
+  const real = { ...first, facts: { ...first.facts, org: { ...first.facts.org, sample: false } } };
+  assert.doesNotMatch(findServices([real], {}, SATURDAY).note, /fictional/);
+});

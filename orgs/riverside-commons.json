@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "org": {
+    "id": "riverside-commons",
+    "name": "Riverside Commons Center",
+    "address": "7 River Walk, Alder Creek (fictional sample)",
+    "phone": "555-0121",
+    "website": "",
+    "sample": true
+  },
+  "updated": "2026-11-30",
+  "timezone": "America/Los_Angeles",
+  "services": [
+    {
+      "id": "showers",
+      "name": "Morning showers",
+      "category": "hygiene",
+      "description": "Private showers with towels and soap.",
+      "hours": [
+        { "day": "mon", "open": "07:00", "close": "10:00" },
+        { "day": "tue", "open": "07:00", "close": "10:00" },
+        { "day": "wed", "open": "07:00", "close": "10:00" },
+        { "day": "thu", "open": "07:00", "close": "10:00" },
+        { "day": "fri", "open": "07:00", "close": "10:00" }
+      ],
+      "languages": ["en", "es"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Adults 18 and over.",
+      "notes": "Towels and soap provided."
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry",
+      "category": "hygiene",
+      "description": "Two washers and two dryers, detergent included.",
+      "hours": [
+        { "day": "sat", "open": "08:00", "close": "12:00" }
+      ],
+      "languages": ["en"],
+      "id_required": true,
+      "cost": "free",
+      "eligibility": "Adults 18 and over.",
+      "notes": "Sign in with any ID at the front desk."
+    },
+    {
+      "id": "produce-table",
+      "name": "Saturday produce table",
+      "category": "food",
+      "description": "Fresh fruit and vegetables from local gardens, take what you need.",
+      "hours": [
+        { "day": "sat", "open": "13:00", "close": "15:00" }
+      ],
+      "languages": ["en", "es"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Everyone is welcome.",
+      "notes": ""
+    },
+    {
+      "id": "clothing-closet",
+      "name": "Clothing closet",
+      "category": "clothing",
+      "description": "Coats, shoes and everyday clothes for adults and children.",
+      "hours": [
+        { "day": "sat", "open": "09:00", "close": "11:00" }
+      ],
+      "languages": ["en", "es"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Everyone is welcome.",
+      "notes": ""
+    },
+    {
+      "id": "homework-help",
+      "name": "After-school homework help",
+      "category": "learning",
+      "description": "Volunteer tutors help students in grades 1 to 8 with homework and reading.",
+      "hours": [
+        { "day": "mon", "open": "15:30", "close": "17:30" },
+        { "day": "wed", "open": "15:30", "close": "17:30" }
+      ],
+      "languages": ["en", "es", "km"],
+      "id_required": false,
+      "cost": "free",
+      "eligibility": "Students in grades 1 to 8.",
+      "notes": ""
+    }
+  ]
+}

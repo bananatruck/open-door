@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Open Door kit - publish your organization as an agentic website</title>
+    <meta name="description" content="Fill in one form and download a complete agentic website for a food pantry, free clinic or drop-in center. No server, no account, no AI bill.">
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="../styles.css">
+    <script type="module" src="./kit.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#kit-form">Skip to the form</a>
+    <header class="masthead">
+      <p class="brand"><img src="../favicon.svg" alt="" width="28" height="28"> Open Door</p>
+      <h1>Publish your organization</h1>
+      <p class="lede">Fill in your services and hours once. Download a complete agentic website: a plain page for people, a <code>services.json</code> file for directories, and an agent network any other agentic site can link to. Host it free on any static host. No server, no account, no AI bill.</p>
+      <p><a href="../">Back to the help desk</a></p>
+    </header>
+    <main>
+      <div class="layout kit-layout">
+        <form id="kit-form" class="panel" novalidate>
+          <p class="hint">Fields marked * are required. Nothing you type is uploaded: the site is made and downloaded in this browser.</p>
+          <p><button type="button" id="example" class="secondary">Fill in an example</button></p>
+          <fieldset class="group">
+            <legend>Your organization</legend>
+            <label>Name *<input id="org-name" name="name" autocomplete="organization" maxlength="80"></label>
+            <label>Short id <span class="hint-inline">(for addresses; made from the name if left empty)</span><input id="org-id" name="id" maxlength="48" spellcheck="false"></label>
+            <label>Address *<input id="org-address" name="address" autocomplete="street-address" maxlength="160"></label>
+            <label>Phone<input id="org-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+            <label>Website<input id="org-website" name="website" type="url" maxlength="300" placeholder="https://"></label>
+            <label>Time zone of your hours *<select id="org-timezone" name="timezone"></select></label>
+            <label>Last updated *<input id="org-updated" name="updated" type="date"></label>
+            <label class="check"><input id="org-sample" name="sample" type="checkbox"> This is a test or sample, not a real organization</label>
+          </fieldset>
+          <div id="services"></div>
+          <p><button type="button" id="add-service" class="secondary">Add a service</button></p>
+        </form>
+
+        <section class="panel output" aria-labelledby="output-heading">
+          <h2 id="output-heading">Your site</h2>
+          <div id="check" role="status" aria-live="polite"></div>
+          <ul id="problems" class="problems"></ul>
+          <p id="budget" class="hint" hidden></p>
+          <p><button type="button" id="download" disabled>Download the site (.zip)</button></p>
+          <p id="download-status" class="hint" role="status"></p>
+          <h3>Files</h3>
+          <ul id="files" class="files"></ul>
+          <div id="previews"></div>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>The download includes the open agentic web reference runtime, unmodified, under the Apache License 2.0. <a href="https://github.com/bananatruck/open-door">Open Door source code</a> (MIT).</p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { MAX_BYTES, allowedSiteUrl, loadDirectory } from "../src/directory.js";
+import { ROOT } from "../scripts/runtime-files.mjs";
+
+const pantry = await readFile(join(ROOT, "orgs/linden-street-pantry.json"), "utf8");
+
+/**
+ * A fetch that serves a fixed map of URLs and records the options it was called with.
+ * @param {Record<string, string | number>} routes body text, or an HTTP status
+ */
+function fakeFetch(routes) {
+  /** @type {Array<{ url: string, init: RequestInit | undefined }>} */
+  const calls = [];
+  /** @type {typeof fetch} */
+  const impl = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    const route = routes[url];
+    if (route === undefined) return new Response("missing", { status: 404 });
+    if (typeof route === "number") return new Response("", { status: route });
+    return new Response(route, { status: 200 });
+  };
+  return { impl, calls };
+}
+
+const directory = (/** @type {unknown[]} */ sites) => JSON.stringify({ version: 1, name: "Desk", timezone: "America/Los_Angeles", sample: true, sites });
+
+test("site URLs must be https, or http on this computer, and end with a slash", () => {
+  assert.equal(allowedSiteUrl("https://pantry.example/"), true);
+  assert.equal(allowedSiteUrl("http://127.0.0.1:4174/orgs/a/"), true);
+  for (const url of ["http://pantry.example/", "https://pantry.example/x", "https://u:p@pantry.example/", "https://pantry.example/?q=1", "javascript:alert(1)", ""]) {
+    assert.equal(allowedSiteUrl(url), false, url);
+  }
+});
+
+test("loads every valid site and skips the rest with a reason", async () => {
+  const bad = JSON.parse(pantry);
+  bad.services[0].cost = "cheap";
+  const { impl, calls } = fakeFetch({
+    "https://hub.example/directory.json": directory([
+      { url: "https://a.example/" }, { url: "https://b.example/" }, { url: "https://c.example/" }, { url: "http://d.example/" }, { url: "https://e.example/" },
+    ]),
+    "https://a.example/services.json": pantry,
+    "https://b.example/services.json": JSON.stringify(bad),
+    "https://c.example/services.json": 500,
+    "https://e.example/services.json": "{not json",
+  });
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.info, { name: "Desk", timezone: "America/Los_Angeles", sample: true });
+  assert.deepEqual(out.sites.map((s) => s.source), ["https://a.example/services.json"]);
+  assert.deepEqual(out.skipped.map((s) => s.url).sort(), ["http://d.example/", "https://b.example/", "https://c.example/", "https://e.example/"]);
+  assert.match(out.skipped.find((s) => s.url === "https://b.example/")?.reason ?? "", /cost must be one of/);
+  assert.match(out.skipped.find((s) => s.url === "https://c.example/")?.reason ?? "", /HTTP 500/);
+  assert.match(out.skipped.find((s) => s.url === "https://e.example/")?.reason ?? "", /not valid JSON/);
+  assert.ok(!calls.some((c) => c.url.startsWith("http://d.example")), "a refused address is never fetched");
+  for (const call of calls) {
+    assert.equal(call.init?.redirect, "error", "redirects are refused");
+    assert.equal(call.init?.credentials, "omit");
+  }
+});
+
+test("skips a services.json over the size limit", async () => {
+  const { impl } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://a.example/" }]),
+    "https://a.example/services.json": " ".repeat(MAX_BYTES + 1),
+  });
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.match(out.skipped[0].reason, /larger than/);
+});
+
+test("rejects a malformed directory", async () => {
+  for (const body of ["[]", JSON.stringify({ version: 2, sites: [] }), JSON.stringify({ version: 1, name: "x", timezone: "Nowhere/Land", sites: [] })]) {
+    const { impl } = fakeFetch({ "https://hub.example/directory.json": body });
+    await assert.rejects(loadDirectory("https://hub.example/directory.json", impl));
+  }
+});
