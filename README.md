@@ -88,7 +88,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
   No real organization uses Open Door yet.
 - The help desk trusts the sites its own `directory.json` lists; it checks their files' shape, not who runs them.
 - Only the help desk page's own text is in Spanish.
-  The organizations' published text is shown as they wrote it, and the runtime's chat window (vendored, unmodified) and the kit are in English; in Spanish the page says that the assistant's window is in English and that the visitor can still write in Spanish.
+  The organizations' published text and the directory's name are shown as they were written, and the runtime's chat window (vendored, unmodified) and the kit are in English; in Spanish the page says that the assistant's window is in English and that the visitor can still write in Spanish.
 - The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
 - The search does not filter by a time of day such as "morning"; it lists every opening on a day and says it did not use the time. "Open now" is the one time it reads.
 - The kit's form takes at most two openings per day for each service; `services.json` allows more.
