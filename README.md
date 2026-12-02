@@ -92,7 +92,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
 - The search does not filter by a time of day such as "morning"; it lists every opening on a day and says it did not use the time. "Open now" is the one time it reads.
 - The kit's form takes at most two openings per day for each service; `services.json` allows more.
-- MVP Profile 0.2 and the reference runtime define no opening hours; `services.json` is Open Door's own format, and in it each opening falls within one day (midnight is written 24:00).
+- The reference runtime and the upstream tools at the pinned commit have no notion of opening hours (the specification text itself was not re-read for this); `services.json` is Open Door's own format, and in it each opening falls within one day (midnight is written 24:00).
   A shelter open from 20:00 to 06:00 is published as two openings, until 24:00 and from 00:00 the next day.
   The organization page, the cards and the agents show such a pair as one night ("Friday 20:00 to Saturday 06:00"), and a search for either day, or for open now in the hours after midnight, finds it.
   In the kit, a volunteer enters it as one day with a closing time earlier than the opening time; the kit says the day closes the next morning and publishes the two openings.
