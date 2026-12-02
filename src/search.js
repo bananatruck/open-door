@@ -129,6 +129,7 @@ export const REASONS = Object.freeze({
   second_language: "only one language is searched at a time; search again for it",
   time: "times of day are not searched; every opening that day is listed",
   manana: "can mean tomorrow or morning, so no day was set from it",
+  weekend: "is two days; search for Saturday, then for Sunday",
   not_boolean: "must be true or false",
 });
 
@@ -200,6 +201,9 @@ export function parseQuery(text) {
         unread.push({ kind, word, reason: REASONS[/** @type {"second_category" | "second_day" | "second_language"} */ (`second_${kind}`)], at });
       }
     }
+  }
+  for (const [, word, at] of allMatches(norm, { weekend: ["weekend", "weekends", "fin de semana", "fines de semana"] })) {
+    unread.push({ kind: "day", word, reason: negated(norm, at) ? REASONS.negated : REASONS.weekend, at });
   }
   for (const pattern of NO_ID) {
     const match = pattern.exec(norm);

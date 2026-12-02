@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { findServices, interpret, normalize, parseQuery, weekday } from "../src/search.js";
+import { REASONS, findServices, interpret, normalize, parseQuery, weekday } from "../src/search.js";
 import { ROOT } from "../scripts/runtime-files.mjs";
 
 /** @returns {Promise<import("../src/search.js").Site[]>} */
@@ -360,4 +360,12 @@ test("parseQuery reads evicted, dentist, homeless and a place to sleep", () => {
     "un lugar para dormir": "shelter",
   };
   for (const [text, category] of Object.entries(cases)) assert.equal(parseQuery(text).filters.category, category, text);
+});
+
+test("a weekend is reported as two days to search one at a time, never dropped or turned into one day", () => {
+  for (const text of ["do you have showers on weekends", "food this weekend", "comida el fin de semana"]) {
+    const parsed = parseQuery(text);
+    assert.equal(parsed.filters.day, undefined, text);
+    assert.deepEqual(parsed.unread.filter((u) => u.kind === "day").map((u) => u.reason), [REASONS.weekend], text);
+  }
 });
