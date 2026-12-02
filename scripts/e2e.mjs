@@ -162,6 +162,9 @@ async function main() {
       check(/You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results .summary").innerText()), `${label}: the form says what it searched for`);
       check(await page.locator("#results[aria-live], #results [aria-live]").count() === 0 && /You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results-status[role=status]").innerText()),
         `${label}: a screen reader hears the one-line summary of a search, not every card`);
+      await page.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food, but not Spanish, on saturday or sunday" }));
+      const unused = await page.locator("#results .unused").innerText();
+      check(/Not used: "spanish" \(said with a negative/.test(unused) && /Not used: "sunday" \(only one day/.test(unused), `${label}: the page says which words of a request the search did not use`);
       await page.reload();
       await page.waitForSelector("#ns-input");
       await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);

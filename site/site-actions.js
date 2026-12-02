@@ -21,7 +21,7 @@ export function registerActions(actions) {
     description:
       "Search the services that the organizations in this directory publish in their own services.json files. " +
       "Returns only matching services, each with hours, languages, whether ID is needed, cost, who can come, address, phone, " +
-      "the source URL and the date the organization last updated it, plus the filters applied and, when nothing matches, " +
+      "the source URL and the date the organization last updated it, plus the filters applied, the words it could not use (ignored), and, when nothing matches, " +
       "how many results dropping each filter would give. The page shows the same results as cards.",
     effect: "read",
     inputSchema: {

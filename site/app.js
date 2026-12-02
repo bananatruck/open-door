@@ -103,6 +103,11 @@ function render(out, by) {
     for (const a of out.interpreted) how.append(el("li", `${a.label}, from ${a.from}`));
     box.append(how);
   }
+  if (out.ignored.length) {
+    const unused = el("ul", "", { class: "unused", "aria-label": "Not used in this search" });
+    for (const i of out.ignored) unused.append(el("li", `Not used: "${i.value}" (${i.field === "query" ? "" : `the ${i.field} field, `}${i.reason})`));
+    box.append(unused);
+  }
   for (const r of out.results) box.append(card(r));
   if (!out.results.length) {
     box.append(el("p", "Nothing matches every filter.", { class: "empty" }));

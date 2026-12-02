@@ -97,10 +97,48 @@ function earliest(norm, lists) {
   return best ? [best[0], best[1]] : null;
 }
 
+/** Words that turn the next word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
+const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "without", "sin", "excepto"]);
+/** Verbs that a negator two words back still applies through: "don't speak Spanish", "no hablo inglés". */
+const NEGATED_VERBS = new Set(["speak", "need", "want", "like", "hablo", "habla", "necesito", "quiero"]);
+/** Times the search cannot filter by, since it lists every opening on a day. */
+const TIME_WORDS = ["now", "morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
+const NOT_A_TIME = "times of day are not searched; every opening that day is listed";
+
 /**
- * Read filters from a request in plain words. Only words in the fixed lists count.
+ * Every whole-word match in text among the lists, in the order they appear, as [key, word, index].
+ * @param {string} norm normalized text with a space at each end
+ * @param {Record<string, string[]>} lists
+ * @returns {Array<[string, string, number]>}
+ */
+function allMatches(norm, lists) {
+  /** @type {Array<[string, string, number]>} */
+  const found = [];
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) {
+      for (let at = norm.indexOf(` ${word} `); at >= 0; at = norm.indexOf(` ${word} `, at + 1)) found.push([key, word, at]);
+    }
+  }
+  return found.sort((a, b) => a[2] - b[2]);
+}
+
+/**
+ * Whether the word starting at index is negated by the one or two words before it.
+ * @param {string} norm
+ * @param {number} at index of the space before the word
+ */
+function negated(norm, at) {
+  const before = norm.slice(0, at).trim().split(" ");
+  const [prev, prev2] = [before.at(-1) ?? "", before.at(-2) ?? ""];
+  return NEGATORS.has(prev) || (NEGATORS.has(prev2) && NEGATED_VERBS.has(prev));
+}
+
+/**
+ * Read filters from a request in plain words. Only words in the fixed lists count. Words the search
+ * recognizes but cannot use (a negated filter, a second kind of help or day, a time of day) are
+ * listed in unread, so the visitor is told instead of the words being dropped or turned around.
  * @param {string} text
- * @returns {{ filters: Filters, words: Record<string, string> }}
+ * @returns {{ filters: Filters, words: Record<string, string>, unread: Array<{ kind: string, word: string, reason: string }> }}
  */
 export function parseQuery(text) {
   const norm = normalize(text);
@@ -108,21 +146,39 @@ export function parseQuery(text) {
   const filters = {};
   /** @type {Record<string, string>} */
   const words = {};
-  const category = earliest(norm, CATEGORY_WORDS);
-  if (category) [filters.category, words.category] = category;
-  const day = earliest(norm, DAY_WORDS);
-  if (day) [filters.day, words.day] = day;
-  const language = earliest(norm, LANGUAGE_WORDS);
-  if (language) [filters.language, words.language] = language;
-  for (const pattern of NO_ID) {
-    const match = pattern.exec(norm);
-    if (match) {
-      filters.noId = true;
-      words.no_id = match[0].trim();
-      break;
+  /** @type {Array<{ kind: string, word: string, reason: string, at: number }>} */
+  const unread = [];
+  /** @type {Array<[keyof Filters & string, string, Record<string, string[]>]>} */
+  const kinds = [["category", "kind of help", CATEGORY_WORDS], ["day", "day", DAY_WORDS], ["language", "language", LANGUAGE_WORDS]];
+  for (const [kind, name, lists] of kinds) {
+    for (const [key, word, at] of allMatches(norm, lists)) {
+      if (negated(norm, at)) unread.push({ kind, word, reason: "said with a negative, so it is not used as a filter", at });
+      else if (filters[kind] === undefined) {
+        /** @type {Record<string, string>} */ (filters)[kind] = key;
+        words[kind] = word;
+      } else if (filters[kind] !== key && !unread.some((u) => u.kind === kind && u.word === word)) {
+        unread.push({ kind, word, reason: `only one ${name} is searched at a time; search again for it`, at });
+      }
     }
   }
-  return { filters, words };
+  for (const pattern of NO_ID) {
+    const match = pattern.exec(norm);
+    if (!match) continue;
+    if (negated(norm, match.index)) unread.push({ kind: "no_id", word: match[0].trim(), reason: "said with a negative, so it is not used as a filter", at: match.index });
+    else {
+      filters.noId = true;
+      words.no_id = match[0].trim();
+    }
+    break;
+  }
+  for (const [word, at] of allMatches(norm, { time: TIME_WORDS }).map(([, w, i]) => /** @type {const} */ ([w, i]))) {
+    if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: NOT_A_TIME, at });
+  }
+  for (const [, , at] of allMatches(norm, { manana: ["manana"] })) {
+    unread.push({ kind: "day", word: "mañana", reason: "can mean tomorrow or morning, so no day was set from it", at });
+  }
+  unread.sort((a, b) => a.at - b.at);
+  return { filters, words, unread: unread.map(({ kind, word, reason }) => ({ kind, word, reason })) };
 }
 
 /**
@@ -224,6 +280,12 @@ export function interpret(args, clock) {
     filters.language = language.value;
     interpreted.push({ filter: "language", value: language.value, label: LANGUAGES[language.value], from: language.from });
   }
+  // What the words said but the search could not use, unless a field the caller set replaced it.
+  const given = (/** @type {string} */ kind) => {
+    const v = /** @type {Record<string, unknown>} */ (args)[kind];
+    return v !== undefined && v !== null && v !== "";
+  };
+  const unread = parsed.unread.filter((u) => !given(u.kind)).map((u) => ({ field: "query", value: u.word, reason: u.reason }));
   if (args.no_id === true) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: "the no_id field" });
@@ -233,7 +295,7 @@ export function interpret(args, clock) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: `your words: "${parsed.words.no_id}"` });
   }
-  return { filters, interpreted, ignored };
+  return { filters, interpreted, ignored: [...ignored, ...unread] };
 }
 
 /**

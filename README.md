@@ -57,7 +57,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `services.json` version 1 | `src/schema.js` | The facts one organization publishes. The validator lists every problem with its path, and rejects hidden characters (every bidirectional control, zero-width and other default-ignorable characters, line separators, the soft hyphen, blank fillers, Unicode tags) and the `{ } < >` and `TODO` that would break agent instructions. |
-| Search | `src/search.js` | Reads filters from plain words (English and some Spanish) or from fields a model sets, applies them, explains what it applied and where each filter came from, and lists which filter to drop when nothing matches. |
+| Search | `src/search.js` | Reads filters from plain words (English and some Spanish) or from fields a model sets, applies them, explains what it applied and where each filter came from, says which words it did not use (a negated filter, a second kind of help or day, a time of day), and lists which filter to drop when nothing matches. |
 | Directory | `src/directory.js` | Fetches each site's `services.json` without redirects or credentials, within 256 KiB and 15 seconds, and skips any site that does not validate or repeats an organization id already listed, with its reason. |
 | Generator | `src/generate.js` | Writes each site's manifest, network, links, discovery files, action bridge, page and action module from the upstream templates' own rules. |
 | Kit | `src/kit.js`, `site/kit/` | Form values to `services.json`, the download's files, and a dependency-free ZIP writer (`src/zip.js`). |
@@ -86,7 +86,8 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - The sample organizations and their services are fictional.
   No real organization uses Open Door yet.
 - The help desk trusts the sites its own `directory.json` lists; it checks their files' shape, not who runs them.
-- The search understands a fixed word list, in English and some Spanish; anything else is left to the fields a real model sets.
+- The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
+- The search does not filter by time of day or by "open now"; it lists every opening on a day and says it did not use the time.
 - The kit's form takes one opening per day for each service; `services.json` allows several.
 - Without a key, the scripted mock calls every tool, including all three organization networks, whatever the question; its partner replies say "(mock) I have no grounded tool output", because a partner network has no website actions and the mock reads only tool output.
 - A real model can still word its chat reply wrongly; the cards on the page come from the published files either way.
