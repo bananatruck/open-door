@@ -23,9 +23,9 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
 
 /** Words that name a category, matched as whole words after lowercasing and removing accents. */
 const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
-  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comidas", "alimentos", "despensa", "despensas"],
+  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comer", "hambre", "comidas", "alimentos", "despensa", "despensas"],
   health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
-  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "lavanderia"],
+  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "ducharme", "banarme", "lavanderia"],
   clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa", "abrigo", "abrigos", "chaqueta", "chaquetas", "zapatos"],
   shelter: ["shelter", "bed", "beds", "housing", "albergue", "albergues", "refugio", "refugios", "vivienda"],
   legal: ["legal", "lawyer", "eviction", "abogado", "abogados", "desalojo"],
@@ -33,13 +33,13 @@ const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
 });
 
 const DAY_WORDS = /** @type {Record<string, string[]>} */ ({
-  mon: ["monday", "lunes"],
-  tue: ["tuesday", "tues", "martes"],
-  wed: ["wednesday", "miercoles"],
-  thu: ["thursday", "thurs", "jueves"],
-  fri: ["friday", "viernes"],
-  sat: ["saturday", "sabado"],
-  sun: ["sunday", "domingo"],
+  mon: ["monday", "mondays", "lunes"],
+  tue: ["tuesday", "tuesdays", "tues", "martes"],
+  wed: ["wednesday", "wednesdays", "miercoles"],
+  thu: ["thursday", "thursdays", "thurs", "jueves"],
+  fri: ["friday", "fridays", "viernes"],
+  sat: ["saturday", "saturdays", "sabado"],
+  sun: ["sunday", "sundays", "domingo"],
   today: ["today", "tonight", "hoy"],
   tomorrow: ["tomorrow"],
 });
@@ -61,7 +61,8 @@ const LANGUAGE_WORDS = /** @type {Record<string, string[]>} */ ({
 });
 
 const NO_ID = [
-  /\b(?:without|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
+  /\b(?:without|without needing|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
+  /\bid free\b/,
   /\b(?:sin|no tengo)\s+(?:identificacion|id|papeles|documentos)\b/,
 ];
 

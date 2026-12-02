@@ -197,3 +197,14 @@ test("a negative reaches its word across on, the and other small words, but not 
   assert.deepEqual(parseQuery("no, comida el viernes").unread, []);
   assert.deepEqual(parseQuery("not today, tomorrow I need food").filters, { category: "food", day: "tomorrow" });
 });
+
+test("parseQuery reads days in the plural and common ways to say hungry, eat, shower and no ID it used to drop", () => {
+  assert.equal(parseQuery("groceries on Saturdays").filters.day, "sat");
+  assert.ok(parseQuery("food except on Sundays").unread.some((u) => u.word === "sundays"), "a negated plural day is reported");
+  assert.equal(parseQuery("tengo hambre").filters.category, "food");
+  assert.equal(parseQuery("necesito comer").filters.category, "food");
+  assert.equal(parseQuery("¿Dónde puedo ducharme?").filters.category, "hygiene");
+  assert.equal(parseQuery("I need ID-free food").filters.noId, true);
+  assert.equal(parseQuery("food without needing ID").filters.noId, true);
+  assert.equal(parseQuery("free food").filters.noId, undefined);
+});
