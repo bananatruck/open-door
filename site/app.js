@@ -119,7 +119,11 @@ function render(out, by) {
 
 /** @param {object} args @param {"agent" | "form"} by */
 async function find(args, by) {
-  await ready;
+  const failure = await ready;
+  if (failure) {
+    announce(failure);
+    return { ok: false, reason: `${failure} There is nothing to search.` };
+  }
   const out = findServices(sites, args, { timeZone });
   lastResults = out.results;
   render(out, by);
@@ -128,7 +132,8 @@ async function find(args, by) {
 
 /** @param {{ org_id?: unknown, service_id?: unknown }} args */
 async function show(args) {
-  await ready;
+  const failure = await ready;
+  if (failure) return { ok: false, reason: failure };
   const target = lastResults.find((r) => (args.org_id === undefined || r.org_id === args.org_id) && (args.service_id === undefined || r.service_id === args.service_id));
   if (!target) return { ok: false, reason: lastResults.length ? "No result has that org_id and service_id. Call website_find_services first." : "There are no results yet. Call website_find_services first." };
   const node = document.getElementById(`card-${target.org_id}--${target.service_id}`);
@@ -216,10 +221,12 @@ async function bootAssistant() {
   show,
 };
 setupForm();
-const ready = loadAll().catch((error) => {
-  const message = `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+/** Resolves to "" once the directory is loaded, or to the message saying why it could not be. */
+const ready = loadAll().then(() => "", (error) => {
+  const message = `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}.`;
   $("#results", HTMLElement).replaceChildren(el("p", message, { class: "empty" }));
   announce(message);
-  throw error;
+  console.warn(message);
+  return message;
 });
 await bootAssistant();

@@ -169,6 +169,20 @@ async function main() {
         `${label}: an unreadable site is skipped with a visible note that fits a 320px screen (${brokenWidth}px wide)`);
       await broken.close();
 
+      // Without its directory, the page says so and the search form and the agent's action report it instead of failing.
+      const lost = await context.newPage();
+      /** @type {string[]} */
+      const lostErrors = [];
+      lost.on("pageerror", (e) => lostErrors.push(e.message));
+      await lost.route(`${HUB}directory.json`, (route) => route.fulfill({ status: 404, body: "missing" }));
+      await lost.goto(HUB);
+      await lost.waitForFunction(() => /could not be loaded/.test(document.querySelector("#results")?.textContent ?? ""));
+      await lost.click("#search button[type=submit]");
+      const agentAnswer = await lost.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food" }));
+      check(lostErrors.length === 0 && agentAnswer?.ok === false && /could not be loaded/.test(agentAnswer.reason ?? "") && /could not be loaded/.test(await lost.locator("#results").innerText()),
+        `${label}: without its directory the help desk says so, and searching reports it instead of throwing (${JSON.stringify({ lostErrors, agentAnswer })})`);
+      await lost.close();
+
       await page.selectOption("#f-category", "food");
       await page.selectOption("#f-day", "sat");
       await page.selectOption("#f-language", "es");
