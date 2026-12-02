@@ -337,3 +337,14 @@ test("ahora, like now, is used as open now and not also reported as a time that 
   assert.deepEqual(parsed.filters, { category: "shelter", day: "now" });
   assert.deepEqual(parsed.unread, []);
 });
+
+test("parseQuery reads Spanish plural days and Spanish names of every language", () => {
+  assert.equal(parseQuery("¿Dónde dan comida los domingos?").filters.day, "sun");
+  assert.equal(parseQuery("los sábados").filters.day, "sat");
+  const names = {
+    chino: "zh", mandarin: "zh", tagalo: "tl", vietnamita: "vi", coreano: "ko", jemer: "km", camboyano: "km", armenio: "hy",
+    persa: "fa", arabe: "ar", ruso: "ru", portugues: "pt", "lengua de senas": "asl", "lenguaje de senas": "asl",
+  };
+  for (const [word, code] of Object.entries(names)) assert.equal(parseQuery(`clínica que hable ${word}`).filters.language, code, word);
+  assert.equal(parseQuery("clínica que hable árabe").filters.language, "ar", "accents are removed before matching");
+});
