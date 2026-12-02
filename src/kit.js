@@ -26,11 +26,19 @@ export function slugify(name, max = 48) {
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
+    .replace(/[æœßøđłþð]/g, (c) => LETTERS[c] ?? c)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  if (slug.length > max) slug = slug.slice(0, max).replace(/-[^-]*$/, "") || slug.slice(0, max);
+  if (slug.length > max) {
+    // Cut at the last whole word: when the character after the cut is a hyphen, the cut already is one.
+    const cut = slug.slice(0, max);
+    slug = slug[max] === "-" ? cut : cut.replace(/-[^-]*$/, "") || cut;
+  }
   return slug;
 }
+
+/** Letters that NFD does not split into a base letter and an accent. */
+const LETTERS = /** @type {Record<string, string>} */ ({ "æ": "ae", "œ": "oe", "ß": "ss", "ø": "o", "đ": "d", "ł": "l", "þ": "th", "ð": "d" });
 
 /**
  * The services.json document the form describes. It is not validated here: validateFacts does that,

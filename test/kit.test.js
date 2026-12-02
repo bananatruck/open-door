@@ -31,6 +31,11 @@ test("slugify removes accents and joins words with single hyphens, cutting at a 
   assert.equal(slugify("alpha beta gamma", 12), "alpha-beta");
 });
 
+test("slugify spells out letters that have no accent to strip, and keeps a last word that fits exactly", () => {
+  assert.equal(slugify("Æther Œuvre Straße Øster Łódź"), "aether-oeuvre-strasse-oster-lodz");
+  assert.equal(slugify(`${"a".repeat(40)} bbbbbbb cc`), `${"a".repeat(40)}-bbbbbbb`, "48 characters hold the second word");
+});
+
 test("a filled form becomes a valid services.json with ids, week-ordered hours and trimmed text", () => {
   const doc = factsFromForm(form());
   const result = validateFacts(doc);
