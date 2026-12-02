@@ -388,6 +388,21 @@ export function match(sites, filters) {
 export function findServices(sites, args, options = {}) {
   const clock = { now: options.now ?? new Date(), timeZone: options.timeZone ?? "America/Los_Angeles" };
   const { filters, interpreted, ignored } = interpret(args ?? {}, clock);
+  const relative = filters.relative;
+  if (relative) {
+    // Each organization's today is its own; when that is not one day for all of them, say which day it is where.
+    /** @type {Map<string, string[]>} */
+    const zonesByDay = new Map();
+    for (const zone of new Set([clock.timeZone, ...sites.map((s) => s.facts.timezone)])) {
+      const key = relativeDay(relative.day, relative.now, zone);
+      zonesByDay.set(key, [...(zonesByDay.get(key) ?? []), zone]);
+    }
+    const applied = interpreted.find((a) => a.filter === "day");
+    if (zonesByDay.size > 1 && applied) {
+      const which = relative.day === "today" ? "Today" : "Tomorrow";
+      applied.label = `${which}: ${[...zonesByDay].map(([key, zones]) => `${DAY_NAMES[key]} in ${zones.join(" and ")}`).join(", ")}`;
+    }
+  }
   const results = match(sites, filters);
   /** @type {Relaxation[]} */
   const closest = [];

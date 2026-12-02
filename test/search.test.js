@@ -153,6 +153,25 @@ test("today means each organization's own today, in the time zone its hours are 
   assert.deepEqual(out.results.map((r) => [r.org_id, r.hours.map((h) => h.day)]), [["west", ["sat"]], ["east", ["sun"]]]);
 });
 
+test("when today is a different day for some organizations, the summary says which day it is where", () => {
+  const facts = (/** @type {string} */ id, /** @type {string} */ timezone) => ({
+    source: `https://${id}.example/services.json`,
+    facts: /** @type {import("../src/schema.js").Facts} */ ({
+      version: 1, updated: "2026-12-01", timezone,
+      org: { id, name: id, address: "1 Main Street", phone: "", website: "", sample: true },
+      services: [{
+        id: "meals", name: "Meals", category: "food", description: "", eligibility: "", notes: "", languages: ["en"], id_required: false, cost: "free",
+        hours: [{ day: "sat", open: "09:00", close: "10:00" }, { day: "sun", open: "09:00", close: "10:00" }],
+      }],
+    }),
+  });
+  const now = new Date("2026-12-06T04:30:00Z");
+  const split = findServices([facts("west", "America/Los_Angeles"), facts("east", "America/Puerto_Rico")], { day: "today" }, { now, timeZone: "America/Los_Angeles" });
+  assert.equal(split.interpreted[0].label, "Today: Saturday in America/Los_Angeles, Sunday in America/Puerto_Rico");
+  const same = findServices([facts("west", "America/Los_Angeles"), facts("south", "America/Tijuana")], { day: "tomorrow" }, { now, timeZone: "America/Los_Angeles" });
+  assert.equal(same.interpreted[0].label, "Sunday (tomorrow, in America/Los_Angeles)", "one day everywhere keeps the short label");
+});
+
 test("the no-ID filter removes services that need ID", async () => {
   const sites = await samples();
   assert.deepEqual(findServices(sites, { query: "flu shots" }, SATURDAY).results.map((r) => r.service_id), ["flu-shots", "walk-in-clinic"]);
