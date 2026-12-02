@@ -90,6 +90,16 @@ test("rejects hidden characters: bidirectional controls, zero-width characters a
   }
 });
 
+test("rejects the other invisible characters too: the Arabic letter mark, line separators, the soft hyphen, blank fillers and supplementary variation selectors", () => {
+  const invisible = ["\u061c", "\u2028", "\u2029", "\u00ad", "\u034f", "\u115f", "\u1160", "\u17b4", "\u180e", "\u2065", "\u2800", "\u3164", "\uffa0", "\u{e0100}", "\u{1bca0}"];
+  for (const hidden of invisible) {
+    assert.ok(problemsAfter((d) => (d.services[0].notes = `Bring a bag${hidden}today`)).includes("$.services[0].notes contains hidden or control characters."), `U+${hidden.codePointAt(0)?.toString(16)}`);
+  }
+  const ok = valid();
+  ok.services[0].notes = "Café, 食物, ❤️ and a non-breaking\u00a0space are fine.";
+  assert.equal(validateFacts(ok).ok, true, "accents, other scripts, emoji with their variation selector and visible spaces pass");
+});
+
 test("checks phone and website formats", () => {
   assert.ok(problemsAfter((d) => (d.org.phone = "call us")).includes("$.org.phone may hold only digits, spaces and + ( ) . / -."));
   for (const website of ["javascript:alert(1)", "ftp://x.example", "https://user:pw@x.example", "not a url"]) {

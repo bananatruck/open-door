@@ -32,10 +32,14 @@ const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 // A closing time may also be 24:00, the end of the day, for an opening that runs until midnight.
 const CLOSE = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-// C0 and C1 controls other than tab and newline, bidirectional controls, zero-width
-// characters and the Unicode tag block, which can hide text from a reader but not from a model.
-// eslint-disable-next-line no-control-regex
-const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/u;
+// C0 and C1 controls other than tab and newline, every bidirectional control (including U+061C),
+// zero-width and other default-ignorable characters, line and paragraph separators, the soft hyphen,
+// characters that render as blank (Hangul fillers, the blank braille cell), the Unicode tag block and
+// the supplementary variation selectors: all can hide text from a reader but not from a model.
+// The variation selectors U+FE00 to U+FE0F stay allowed, because emoji use them.
+// Each code point is matched on its own, which is the intent, so the misleading-class rule does not apply.
+// eslint-disable-next-line no-control-regex, no-misleading-character-class
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff0-\ufff8]|[\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/u;
 
 /**
  * @param {unknown} value
