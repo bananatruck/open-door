@@ -160,6 +160,8 @@ async function main() {
       const formCards = await page.locator("#results .card h3").allInnerTexts();
       check(JSON.stringify(formCards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the no-model form finds the two Saturday food services ${JSON.stringify(formCards)}`);
       check(/You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results .summary").innerText()), `${label}: the form says what it searched for`);
+      check(await page.locator("#results[aria-live], #results [aria-live]").count() === 0 && /You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results-status[role=status]").innerText()),
+        `${label}: a screen reader hears the one-line summary of a search, not every card`);
       await page.reload();
       await page.waitForSelector("#ns-input");
       await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);

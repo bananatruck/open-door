@@ -80,6 +80,15 @@ function card(r) {
   return article;
 }
 
+/**
+ * Announce one line to screen readers. The results area itself is not a live region, so a search
+ * is announced by its summary instead of by reading every card.
+ * @param {string} text
+ */
+function announce(text) {
+  $("#results-status", HTMLElement).textContent = text;
+}
+
 /** @param {SearchOutput} out @param {"agent" | "form"} by */
 function render(out, by) {
   const box = $("#results", HTMLElement);
@@ -100,6 +109,7 @@ function render(out, by) {
     for (const c of out.closest) box.append(el("p", `Without "${c.label}": ${c.count} ${c.count === 1 ? "service" : "services"}.`, { class: "closest" }));
   }
   box.append(el("p", out.note, { class: "note" }));
+  announce(out.results.length ? summary.textContent : `${summary.textContent} Nothing matches every filter.`);
 }
 
 /** @param {object} args @param {"agent" | "form"} by */
@@ -200,7 +210,9 @@ async function bootAssistant() {
 };
 setupForm();
 const ready = loadAll().catch((error) => {
-  $("#results", HTMLElement).replaceChildren(el("p", `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}`, { class: "empty" }));
+  const message = `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+  $("#results", HTMLElement).replaceChildren(el("p", message, { class: "empty" }));
+  announce(message);
   throw error;
 });
 await bootAssistant();
