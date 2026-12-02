@@ -31,6 +31,11 @@ test("slugify removes accents and joins words with single hyphens, cutting at a 
   assert.equal(slugify("alpha beta gamma", 12), "alpha-beta");
 });
 
+test("slugify spells out letters that have no accent to strip, and keeps a last word that fits exactly", () => {
+  assert.equal(slugify("Æther Œuvre Straße Øster Łódź"), "aether-oeuvre-strasse-oster-lodz");
+  assert.equal(slugify(`${"a".repeat(40)} bbbbbbb cc`), `${"a".repeat(40)}-bbbbbbb`, "48 characters hold the second word");
+});
+
 test("a filled form becomes a valid services.json with ids, week-ordered hours and trimmed text", () => {
   const doc = factsFromForm(form());
   const result = validateFacts(doc);
@@ -55,6 +60,22 @@ test("half-filled hours and an unanswered ID question reach the validator as pro
   const paths = result.problems.map((p) => p.path);
   assert.ok(paths.includes("$.services[0].hours[2].close"));
   assert.ok(paths.includes("$.services[0].id_required"));
+});
+
+test("a closing time of midnight, which a time field gives as 00:00, is published as 24:00", () => {
+  const f = form();
+  f.services[0].days.fri = { open: "18:00", close: "00:00" };
+  const doc = factsFromForm(f);
+  assert.deepEqual(doc.services[0].hours.find((h) => h.day === "fri"), { day: "fri", open: "18:00", close: "24:00" });
+  assert.deepEqual(validateFacts(doc).problems, []);
+});
+
+test("a day entered as 00:00 to 00:00 is published as open all day, 00:00 to 24:00", () => {
+  const f = form();
+  f.services[0].days.sun = { open: "00:00", close: "00:00" };
+  const doc = factsFromForm(f);
+  assert.deepEqual(doc.services[0].hours.find((h) => h.day === "sun"), { day: "sun", open: "00:00", close: "24:00" });
+  assert.deepEqual(validateFacts(doc).problems, []);
 });
 
 test("the download has the site's files and a README that names the network file", async () => {

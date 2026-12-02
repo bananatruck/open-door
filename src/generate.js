@@ -457,7 +457,7 @@ export function hubNetwork(directory, partners, rules) {
           "{grounding_rules}",
           "How to work:",
           "- Call website_find_services before naming any service, hour or requirement, in each turn that needs one. Pass the visitor's words as query, and set category, day, language or no_id when the visitor said them. The page shows the same results as cards.",
-          "- Answer from its results: name the organization, give the hours exactly as listed with the updated date, say whether ID is needed, and suggest calling to confirm. If results is empty, say so and offer what closest lists.",
+          "- Answer from its results: name the organization, give the hours exactly as listed with the updated date, say whether ID is needed, and suggest calling to confirm. If results is empty, say so and offer what closest lists. If ignored lists words, tell the visitor the search did not use them and why.",
           "- To point the visitor at one result on the page, call website_show_service with its org_id and service_id.",
           `- For a question about one organization that the results do not answer, ask that organization's own assistant, which answers only about itself: ${partners.map((p) => `${p.tool} for ${p.name}`).join("; ")}.`,
           "- Never ask for names, immigration status, ID numbers, health details or any other personal information.",

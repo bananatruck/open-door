@@ -19,7 +19,7 @@ A general chatbot asked "where can I get groceries on Saturday?" has no current 
 
 - **The kit** ([`/kit/`](https://bananatruck.github.io/open-door/kit/)) is one form.
   A volunteer fills in services, opening hours, languages, whether ID is needed, cost and who can come, and downloads a ZIP that is a complete agentic website: a plain page for people, `services.json` for directories, an agent network that any other agentic site can link to, and the unmodified reference runtime.
-  Every problem is listed next to its field before the download is allowed, and the files are previewed as they change.
+  Every problem is listed, with a link that moves to its field and a red border on the field, before the download is allowed, and the files are previewed as they change.
   It runs entirely in the browser and needs no account.
 - **The help desk** (the home page) is itself an agentic website.
   Its agent has two website actions: `find_services` runs plain code over each listed organization's published `services.json` and puts the matching services on the page as cards, each with its source file and the date the organization last updated it; `show_service` scrolls to and highlights one card.
@@ -56,9 +56,9 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| `services.json` version 1 | `src/schema.js` | The facts one organization publishes. The validator lists every problem with its path, and rejects hidden characters (bidirectional controls, zero-width characters, Unicode tags) and the `{ } < >` and `TODO` that would break agent instructions. |
-| Search | `src/search.js` | Reads filters from plain words (English and some Spanish) or from fields a model sets, applies them, explains what it applied and where each filter came from, and lists which filter to drop when nothing matches. |
-| Directory | `src/directory.js` | Fetches each site's `services.json` without redirects or credentials, within 256 KiB, and skips any site that does not validate, with its reason. |
+| `services.json` version 1 | `src/schema.js` | The facts one organization publishes. The validator lists every problem with its path, and rejects hidden characters (every bidirectional control, zero-width and other default-ignorable characters, line separators, the soft hyphen, blank fillers, Unicode tags) and the `{ } < >` and `TODO` that would break agent instructions. |
+| Search | `src/search.js` | Reads filters from plain words (English and some Spanish) or from fields a model sets, applies them, explains what it applied and where each filter came from, says which words it did not use (a negated filter, a second kind of help or day, a time of day), and lists which filter to drop when nothing matches. |
+| Directory | `src/directory.js` | Fetches each site's `services.json` without redirects or credentials, within 256 KiB and 15 seconds, and skips any site that does not validate or repeats an organization id already listed, with its reason. |
 | Generator | `src/generate.js` | Writes each site's manifest, network, links, discovery files, action bridge, page and action module from the upstream templates' own rules. |
 | Kit | `src/kit.js`, `site/kit/` | Form values to `services.json`, the download's files, and a dependency-free ZIP writer (`src/zip.js`). |
 | Help desk | `site/` | The page, its two website actions (`site-actions.js`) and the runtime boot (`app.js`). |
@@ -77,8 +77,8 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 | --- | --- |
 | `npm run lint` | ESLint on this project's code. |
 | `npm run typecheck` | `tsc --checkJs` with `strict` on this project's code. |
-| `npm test` | 55 unit and integration tests with the Node test runner: schema, search, directory, generator (including the runtime's own validator), kit, ZIP (against the system `unzip`), build (including the upstream builder) and the drift lock. |
-| `npm run e2e` | 62 browser checks in Chromium at 1440 by 900 and 390 by 844, described at the top of `scripts/e2e.mjs`, including the upstream partner checker on every organization and on the kit's download, axe (WCAG 2 A and AA) on every page, and no console errors or failed requests. |
+| `npm test` | 71 unit and integration tests with the Node test runner: schema, search, directory, generator (including the runtime's own validator), kit, ZIP (against the system `unzip` and Python's `zipfile`), the local server, build (including the upstream builder) and the drift lock. |
+| `npm run e2e` | 88 browser checks in Chromium at 1440 by 900 and 390 by 844 (one at 320 wide), described at the top of `scripts/e2e.mjs`, including the upstream partner checker on every organization and on the kit's download, axe (WCAG 2 A and AA) on every page, and no console errors or failed requests. |
 | `npm run check-upstream` | The vendored files equal the pinned upstream commit. |
 
 ## Limits
@@ -86,8 +86,10 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - The sample organizations and their services are fictional.
   No real organization uses Open Door yet.
 - The help desk trusts the sites its own `directory.json` lists; it checks their files' shape, not who runs them.
-- The search understands a fixed word list, in English and some Spanish; anything else is left to the fields a real model sets.
+- The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
+- The search does not filter by time of day or by "open now"; it lists every opening on a day and says it did not use the time.
 - The kit's form takes one opening per day for each service; `services.json` allows several.
+- An opening ends by midnight (written 24:00). A shelter open from 20:00 to 06:00 can be published in `services.json` as two openings, until 24:00 and from 00:00 the next day, but not from the kit, which takes one opening per day.
 - Without a key, the scripted mock calls every tool, including all three organization networks, whatever the question; its partner replies say "(mock) I have no grounded tool output", because a partner network has no website actions and the mock reads only tool output.
 - A real model can still word its chat reply wrongly; the cards on the page come from the published files either way.
 - Long listings make an organization agent's instructions longer than the 5,000 characters the upstream builder recommends; the kit warns, and the site still works.

@@ -96,18 +96,30 @@ function addService(values = {}) {
     idq.append(item);
   }
   box.append(idq);
-  box.append(labelled("Cost *", select(`${p}-cost`, COSTS)));
+  box.append(labelled("Cost *", select(`${p}-cost`, COSTS, "Choose one")));
   box.append(labelled("Who can come", el("textarea", "", { id: `${p}-eligibility`, rows: "2", maxlength: "300" })));
   box.append(labelled("Notes, such as what to bring", el("textarea", "", { id: `${p}-notes`, rows: "2", maxlength: "300" })));
   const remove = el("button", `Remove service ${i + 1}`, { type: "button", class: "secondary" });
   remove.addEventListener("click", () => {
     box.remove();
+    renumber();
     update();
     $("#add-service", HTMLButtonElement).focus();
   });
   box.append(remove);
   $("#services", HTMLElement).append(box);
+  renumber();
   setService(p, values);
+}
+
+/** Number the services by their place in the form, as the problem list does, after one is removed. */
+function renumber() {
+  document.querySelectorAll(".service-form").forEach((box, n) => {
+    const legend = box.querySelector(":scope > legend");
+    const remove = box.querySelector(":scope > button.secondary");
+    if (legend) legend.textContent = `Service ${n + 1}`;
+    if (remove) remove.textContent = `Remove service ${n + 1}`;
+  });
 }
 
 /** @param {string} p @param {Partial<ServiceForm>} v */
@@ -205,10 +217,12 @@ function fieldFor(path, doc) {
  */
 function friendly(problem) {
   if (problem.path.endsWith(".category")) return "choose the kind of help.";
+  if (problem.path.endsWith(".cost")) return "choose what it costs.";
   if (problem.path.endsWith(".id_required")) return "answer whether people need to show ID.";
   if (problem.path.endsWith(".languages")) return "tick at least one language.";
   if (/\.services\[\d+\]\.hours$/.test(problem.path) && problem.message.startsWith("must list")) return "fill in at least one day's opening and closing time.";
   if (problem.path === "$.org.id" && !value("org-name").trim() && !value("org-id").trim()) return "made from the name, so fill in the name first.";
+  if (problem.path === "$.org.id" && !value("org-id").trim()) return "the name has no letters a to z or digits to make an id from, so type a short id, such as food-bank.";
   return "";
 }
 
@@ -324,6 +338,7 @@ function fillExample() {
   $("#org-id", HTMLInputElement).value = "";
   $("#org-address", HTMLInputElement).value = EXAMPLE.org.address;
   $("#org-phone", HTMLInputElement).value = EXAMPLE.org.phone;
+  $("#org-website", HTMLInputElement).value = "";
   $("#org-sample", HTMLInputElement).checked = true;
   $("#services", HTMLElement).replaceChildren();
   serviceCount = 0;
@@ -332,14 +347,16 @@ function fillExample() {
 }
 
 function setup() {
-  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "UTC"];
+  const listed = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York"];
+  // Browsers list only region zones; the schema also accepts UTC.
+  const zones = listed.includes("UTC") ? listed : [...listed, "UTC"];
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const tz = $("#org-timezone", HTMLSelectElement);
   for (const zone of zones) tz.append(new Option(zone.replaceAll("_", " "), zone));
   tz.value = zones.includes(local) ? local : zones[0];
   const today = new Date();
   $("#org-updated", HTMLInputElement).value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  addService({ cost: "free" });
+  addService();
   let timer = 0;
   $("#kit-form", HTMLFormElement).addEventListener("input", () => {
     clearTimeout(timer);
@@ -347,7 +364,7 @@ function setup() {
   });
   $("#kit-form", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
   $("#add-service", HTMLButtonElement).addEventListener("click", () => {
-    addService({ cost: "free" });
+    addService();
     update();
     $(`#s${serviceCount - 1}-name`, HTMLInputElement).focus();
   });

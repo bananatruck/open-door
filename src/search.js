@@ -8,7 +8,7 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
  * @typedef {import("./schema.js").Facts} Facts
  * @typedef {{ source: string, facts: Facts }} Site
  * @typedef {{ query?: unknown, category?: unknown, day?: unknown, language?: unknown, no_id?: unknown }} SearchArgs
- * @typedef {{ category?: string, day?: string, language?: string, noId?: boolean }} Filters
+ * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, language?: string, noId?: boolean }} Filters
  * @typedef {{ filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string }} Applied
  * @typedef {{ field: string, value: string, reason: string }} Ignored
  * @typedef {{
@@ -23,13 +23,13 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
 
 /** Words that name a category, matched as whole words after lowercasing and removing accents. */
 const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
-  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "despensa"],
-  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "medico"],
-  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "lavanderia"],
-  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa"],
-  shelter: ["shelter", "bed", "beds", "housing", "albergue"],
-  legal: ["legal", "lawyer", "eviction", "abogado"],
-  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea"],
+  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comidas", "alimentos", "despensa", "despensas"],
+  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
+  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "lavanderia"],
+  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa", "abrigo", "abrigos", "chaqueta", "chaquetas", "zapatos"],
+  shelter: ["shelter", "bed", "beds", "housing", "albergue", "albergues", "refugio", "refugios", "vivienda"],
+  legal: ["legal", "lawyer", "eviction", "abogado", "abogados", "desalojo"],
+  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea", "tareas", "clase", "clases", "tutoria"],
 });
 
 const DAY_WORDS = /** @type {Record<string, string[]>} */ ({
@@ -62,7 +62,7 @@ const LANGUAGE_WORDS = /** @type {Record<string, string[]>} */ ({
 
 const NO_ID = [
   /\b(?:without|no|dont have|do not have|lost|lost my|have no)\s+(?:an?\s+|any\s+|my\s+)?(?:id|ids|identification|papers|documents|license)\b/,
-  /\bsin\s+(?:identificacion|id|papeles|documentos)\b/,
+  /\b(?:sin|no tengo)\s+(?:identificacion|id|papeles|documentos)\b/,
 ];
 
 /**
@@ -97,10 +97,48 @@ function earliest(norm, lists) {
   return best ? [best[0], best[1]] : null;
 }
 
+/** Words that turn the next word into its opposite: "not Spanish", "sin papeles" is handled by NO_ID. */
+const NEGATORS = new Set(["not", "no", "except", "nor", "never", "dont", "doesnt", "cant", "without", "sin", "excepto"]);
+/** Verbs that a negator two words back still applies through: "don't speak Spanish", "no hablo inglés". */
+const NEGATED_VERBS = new Set(["speak", "need", "want", "like", "hablo", "habla", "necesito", "quiero"]);
+/** Times the search cannot filter by, since it lists every opening on a day. */
+const TIME_WORDS = ["now", "morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
+const NOT_A_TIME = "times of day are not searched; every opening that day is listed";
+
 /**
- * Read filters from a request in plain words. Only words in the fixed lists count.
+ * Every whole-word match in text among the lists, in the order they appear, as [key, word, index].
+ * @param {string} norm normalized text with a space at each end
+ * @param {Record<string, string[]>} lists
+ * @returns {Array<[string, string, number]>}
+ */
+function allMatches(norm, lists) {
+  /** @type {Array<[string, string, number]>} */
+  const found = [];
+  for (const [key, words] of Object.entries(lists)) {
+    for (const word of words) {
+      for (let at = norm.indexOf(` ${word} `); at >= 0; at = norm.indexOf(` ${word} `, at + 1)) found.push([key, word, at]);
+    }
+  }
+  return found.sort((a, b) => a[2] - b[2]);
+}
+
+/**
+ * Whether the word starting at index is negated by the one or two words before it.
+ * @param {string} norm
+ * @param {number} at index of the space before the word
+ */
+function negated(norm, at) {
+  const before = norm.slice(0, at).trim().split(" ");
+  const [prev, prev2] = [before.at(-1) ?? "", before.at(-2) ?? ""];
+  return NEGATORS.has(prev) || (NEGATORS.has(prev2) && NEGATED_VERBS.has(prev));
+}
+
+/**
+ * Read filters from a request in plain words. Only words in the fixed lists count. Words the search
+ * recognizes but cannot use (a negated filter, a second kind of help or day, a time of day) are
+ * listed in unread, so the visitor is told instead of the words being dropped or turned around.
  * @param {string} text
- * @returns {{ filters: Filters, words: Record<string, string> }}
+ * @returns {{ filters: Filters, words: Record<string, string>, unread: Array<{ kind: string, word: string, reason: string }> }}
  */
 export function parseQuery(text) {
   const norm = normalize(text);
@@ -108,21 +146,39 @@ export function parseQuery(text) {
   const filters = {};
   /** @type {Record<string, string>} */
   const words = {};
-  const category = earliest(norm, CATEGORY_WORDS);
-  if (category) [filters.category, words.category] = category;
-  const day = earliest(norm, DAY_WORDS);
-  if (day) [filters.day, words.day] = day;
-  const language = earliest(norm, LANGUAGE_WORDS);
-  if (language) [filters.language, words.language] = language;
-  for (const pattern of NO_ID) {
-    const match = pattern.exec(norm);
-    if (match) {
-      filters.noId = true;
-      words.no_id = match[0].trim();
-      break;
+  /** @type {Array<{ kind: string, word: string, reason: string, at: number }>} */
+  const unread = [];
+  /** @type {Array<[keyof Filters & string, string, Record<string, string[]>]>} */
+  const kinds = [["category", "kind of help", CATEGORY_WORDS], ["day", "day", DAY_WORDS], ["language", "language", LANGUAGE_WORDS]];
+  for (const [kind, name, lists] of kinds) {
+    for (const [key, word, at] of allMatches(norm, lists)) {
+      if (negated(norm, at)) unread.push({ kind, word, reason: "said with a negative, so it is not used as a filter", at });
+      else if (filters[kind] === undefined) {
+        /** @type {Record<string, string>} */ (filters)[kind] = key;
+        words[kind] = word;
+      } else if (filters[kind] !== key && !unread.some((u) => u.kind === kind && u.word === word)) {
+        unread.push({ kind, word, reason: `only one ${name} is searched at a time; search again for it`, at });
+      }
     }
   }
-  return { filters, words };
+  for (const pattern of NO_ID) {
+    const match = pattern.exec(norm);
+    if (!match) continue;
+    if (negated(norm, match.index)) unread.push({ kind: "no_id", word: match[0].trim(), reason: "said with a negative, so it is not used as a filter", at: match.index });
+    else {
+      filters.noId = true;
+      words.no_id = match[0].trim();
+    }
+    break;
+  }
+  for (const [word, at] of allMatches(norm, { time: TIME_WORDS }).map(([, w, i]) => /** @type {const} */ ([w, i]))) {
+    if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: NOT_A_TIME, at });
+  }
+  for (const [, , at] of allMatches(norm, { manana: ["manana"] })) {
+    unread.push({ kind: "day", word: "mañana", reason: "can mean tomorrow or morning, so no day was set from it", at });
+  }
+  unread.sort((a, b) => a.at - b.at);
+  return { filters, words, unread: unread.map(({ kind, word, reason }) => ({ kind, word, reason })) };
 }
 
 /**
@@ -135,6 +191,18 @@ export function weekday(now, timeZone) {
   const key = short.slice(0, 3);
   if (!DAYS.includes(key)) throw new Error(`Unexpected weekday ${short}`);
   return key;
+}
+
+/**
+ * The day of the week that today or tomorrow is in a time zone. Tomorrow is the next day of the week,
+ * not 24 hours later, which lands on the wrong day on the nights the clocks change.
+ * @param {"today" | "tomorrow"} which
+ * @param {Date} now
+ * @param {string} timeZone
+ */
+export function relativeDay(which, now, timeZone) {
+  const today = weekday(now, timeZone);
+  return which === "today" ? today : DAYS[(DAYS.indexOf(today) + 1) % DAYS.length];
 }
 
 /**
@@ -209,10 +277,11 @@ export function interpret(args, clock) {
   }
   const day = pick("day", readDay);
   if (day) {
-    const key = day.value === "today" ? weekday(clock.now, clock.timeZone)
-      : day.value === "tomorrow" ? weekday(new Date(clock.now.getTime() + 864e5), clock.timeZone)
-        : day.value;
+    const isRelative = day.value === "today" || day.value === "tomorrow";
+    const key = isRelative ? relativeDay(/** @type {"today" | "tomorrow"} */ (day.value), clock.now, clock.timeZone) : day.value;
     filters.day = key;
+    // Each organization's today is resolved again in its own time zone when the services are matched.
+    if (isRelative) filters.relative = { day: /** @type {"today" | "tomorrow"} */ (day.value), now: clock.now };
     const relative = day.value === "today" || day.value === "tomorrow" ? ` (${day.value}, in ${clock.timeZone})` : "";
     interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from });
   }
@@ -221,6 +290,12 @@ export function interpret(args, clock) {
     filters.language = language.value;
     interpreted.push({ filter: "language", value: language.value, label: LANGUAGES[language.value], from: language.from });
   }
+  // What the words said but the search could not use, unless a field the caller set replaced it.
+  const given = (/** @type {string} */ kind) => {
+    const v = /** @type {Record<string, unknown>} */ (args)[kind];
+    return v !== undefined && v !== null && v !== "";
+  };
+  const unread = parsed.unread.filter((u) => !given(u.kind)).map((u) => ({ field: "query", value: u.word, reason: u.reason }));
   if (args.no_id === true) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: "the no_id field" });
@@ -230,7 +305,7 @@ export function interpret(args, clock) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: `your words: "${parsed.words.no_id}"` });
   }
-  return { filters, interpreted, ignored };
+  return { filters, interpreted, ignored: [...ignored, ...unread] };
 }
 
 /**
@@ -242,12 +317,13 @@ export function match(sites, filters) {
   /** @type {Array<Result & { first: number }>} */
   const out = [];
   for (const { source, facts } of sites) {
+    const day = filters.relative ? relativeDay(filters.relative.day, filters.relative.now, facts.timezone) : filters.day;
     for (const service of facts.services) {
       if (filters.category && service.category !== filters.category) continue;
       if (filters.language && !service.languages.includes(filters.language)) continue;
       if (filters.noId && service.id_required) continue;
       const hours = service.hours
-        .filter((h) => !filters.day || h.day === filters.day)
+        .filter((h) => !day || h.day === day)
         .slice()
         .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.open.localeCompare(b.open));
       if (!hours.length) continue;
@@ -295,7 +371,7 @@ export function findServices(sites, args, options = {}) {
   if (!results.length) {
     for (const applied of interpreted) {
       const key = applied.filter === "no_id" ? "noId" : applied.filter;
-      const loosened = { ...filters, [key]: undefined };
+      const loosened = { ...filters, [key]: undefined, ...(key === "day" ? { relative: undefined } : {}) };
       const count = match(sites, loosened).length;
       if (count) closest.push({ without: applied.filter, label: applied.label, count });
     }

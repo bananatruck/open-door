@@ -26,11 +26,19 @@ export function slugify(name, max = 48) {
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
+    .replace(/[æœßøđłþð]/g, (c) => LETTERS[c] ?? c)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  if (slug.length > max) slug = slug.slice(0, max).replace(/-[^-]*$/, "") || slug.slice(0, max);
+  if (slug.length > max) {
+    // Cut at the last whole word: when the character after the cut is a hyphen, the cut already is one.
+    const cut = slug.slice(0, max);
+    slug = slug[max] === "-" ? cut : cut.replace(/-[^-]*$/, "") || cut;
+  }
   return slug;
 }
+
+/** Letters that NFD does not split into a base letter and an accent. */
+const LETTERS = /** @type {Record<string, string>} */ ({ "æ": "ae", "œ": "oe", "ß": "ss", "ø": "o", "đ": "d", "ł": "l", "þ": "th", "ð": "d" });
 
 /**
  * The services.json document the form describes. It is not validated here: validateFacts does that,
@@ -48,7 +56,10 @@ export function factsFromForm(form) {
     for (const day of DAYS) {
       const h = s.days[day];
       if (!h || (!h.open && !h.close)) continue;
-      hours.push({ day, open: h.open, close: h.close });
+      // A time field cannot hold 24:00, so a volunteer enters midnight as 00:00. After an opening time,
+      // including 00:00 itself (a day open around the clock), it can only mean the end of that day.
+      const close = h.close === "00:00" && h.open ? "24:00" : h.close;
+      hours.push({ day, open: h.open, close });
     }
     return {
       id,

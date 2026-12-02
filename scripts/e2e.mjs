@@ -151,6 +151,38 @@ async function main() {
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       check(width <= viewport.width, `${label}: no horizontal scrolling (${width}px wide)`);
 
+      // A listed site that cannot be read is skipped with a visible note, and the rest of the help desk still works.
+      const broken = await context.newPage();
+      await broken.setViewportSize({ width: 320, height: 640 });
+      await broken.route(`${ORGS}riverside-commons/services.json`, (route) => route.abort());
+      // A long site address, as real ones are, which does not answer.
+      await broken.route(`${HUB}directory.json`, async (route) => {
+        const listed = await (await route.fetch()).json();
+        listed.sites.push({ url: `${ORGS}neighborhood-community-food-pantry-and-free-clothing-closet/` });
+        await route.fulfill({ json: listed });
+      });
+      await broken.goto(HUB);
+      await broken.waitForFunction(() => document.querySelectorAll("#orgs li").length === 2 && document.querySelectorAll("#skipped li").length === 2);
+      const skippedNote = await broken.locator("#skipped").innerText();
+      const brokenWidth = await broken.evaluate(() => document.documentElement.scrollWidth);
+      check(/riverside-commons\/: services\.json could not be read/.test(skippedNote) && brokenWidth <= 320,
+        `${label}: an unreadable site is skipped with a visible note that fits a 320px screen (${brokenWidth}px wide)`);
+      await broken.close();
+
+      // Without its directory, the page says so and the search form and the agent's action report it instead of failing.
+      const lost = await context.newPage();
+      /** @type {string[]} */
+      const lostErrors = [];
+      lost.on("pageerror", (e) => lostErrors.push(e.message));
+      await lost.route(`${HUB}directory.json`, (route) => route.fulfill({ status: 404, body: "missing" }));
+      await lost.goto(HUB);
+      await lost.waitForFunction(() => /could not be loaded/.test(document.querySelector("#results")?.textContent ?? ""));
+      await lost.click("#search button[type=submit]");
+      const agentAnswer = await lost.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food" }));
+      check(lostErrors.length === 0 && agentAnswer?.ok === false && /could not be loaded/.test(agentAnswer.reason ?? "") && /could not be loaded/.test(await lost.locator("#results").innerText()),
+        `${label}: without its directory the help desk says so, and searching reports it instead of throwing (${JSON.stringify({ lostErrors, agentAnswer })})`);
+      await lost.close();
+
       await page.selectOption("#f-category", "food");
       await page.selectOption("#f-day", "sat");
       await page.selectOption("#f-language", "es");
@@ -160,6 +192,11 @@ async function main() {
       const formCards = await page.locator("#results .card h3").allInnerTexts();
       check(JSON.stringify(formCards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the no-model form finds the two Saturday food services ${JSON.stringify(formCards)}`);
       check(/You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results .summary").innerText()), `${label}: the form says what it searched for`);
+      check(await page.locator("#results[aria-live], #results [aria-live]").count() === 0 && /You searched for Food, Saturday, Spanish, No ID needed: 2 of 9/.test(await page.locator("#results-status[role=status]").innerText()),
+        `${label}: a screen reader hears the one-line summary of a search, not every card`);
+      await page.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food, but not Spanish, on saturday or sunday" }));
+      const unused = await page.locator("#results .unused").innerText();
+      check(/Not used: "spanish" \(said with a negative/.test(unused) && /Not used: "sunday" \(only one day/.test(unused), `${label}: the page says which words of a request the search did not use`);
       await page.reload();
       await page.waitForSelector("#ns-input");
       await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
@@ -176,6 +213,25 @@ async function main() {
       check(JSON.stringify(cards) === JSON.stringify(["Grocery pantry", "Saturday produce table"]), `${label}: the agent's search put the same two cards on the page`);
       check(/The assistant searched for Food, Saturday, Spanish, No ID needed/.test(await page.locator("#results .summary").innerText()), `${label}: the cards say the assistant searched, and for what`);
       check(await page.locator("#results .card.highlight").count() === 1, `${label}: website_show_service highlighted one card`);
+      const ring = await page.evaluate(() => {
+        const rgb = (/** @type {string} */ c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+        const lum = (/** @type {number[]} */ c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
+        const ringColor = lum(rgb(getComputedStyle(card).boxShadow));
+        const around = lum(rgb(getComputedStyle(/** @type {Element} */ (document.querySelector("#results-panel"))).backgroundColor));
+        return { ratio: (Math.max(ringColor, around) + 0.05) / (Math.min(ringColor, around) + 0.05), status: document.querySelector("#results-status")?.textContent };
+      });
+      check(ring.ratio >= 3 && ring.status === "Showing Grocery pantry at Linden Street Pantry.", `${label}: the highlighted card stands out at 3:1 or more and is announced (${ring.ratio.toFixed(2)}:1, "${ring.status}")`);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const still = await page.evaluate(async () => {
+        window.scrollTo(0, 0);
+        await /** @type {any} */ (window).openDoor.show({});
+        const card = /** @type {Element} */ (document.querySelector("#results .card.highlight"));
+        const box = card.getBoundingClientRect();
+        return { inView: box.top >= 0 && box.top < window.innerHeight, transition: getComputedStyle(card).transitionDuration };
+      });
+      check(still.inView && still.transition === "0s", `${label}: with reduced motion, show_service jumps to the card and nothing animates (${JSON.stringify(still)})`);
+      await page.emulateMedia({ reducedMotion: null });
       check(await page.locator("#results .card .source a").first().getAttribute("href") === `${ORGS}linden-street-pantry/services.json`, `${label}: each card links the organization's own services.json`);
       if (SHOTS) {
         await page.locator("#results-panel").scrollIntoViewIfNeeded();
@@ -195,6 +251,8 @@ async function main() {
       await page.goto(`${ORGS}linden-street-pantry/`);
       await page.waitForFunction(() => /Assistant connected/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
       check(await page.locator(".service").count() === 2, `${label}: the organization page shows its 2 services without the assistant`);
+      const orgWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(orgWidth <= viewport.width, `${label}: the organization page has no horizontal scrolling (${orgWidth}px wide)`);
       await ask(page, "When are you open on Saturday?");
       const orgChat = await page.locator("#ns-msgs").innerText();
       check(/\(mock summary\)/.test(orgChat) && orgChat.includes("#get_services") && orgChat.includes("Grocery pantry"), `${label}: the organization's own assistant called website_get_services and got its facts`);
@@ -205,9 +263,27 @@ async function main() {
       await page.goto(`${HUB}kit/`);
       await page.waitForFunction(() => /things? to fix/.test(document.querySelector("#check")?.textContent ?? ""));
       check(await page.locator("#problems li").count() > 0, `${label}: the empty kit form lists what to fix`);
+      check(await page.locator("#org-timezone option[value=UTC]").count() === 1, `${label}: the kit offers UTC, which the schema accepts`);
+      const kitWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(kitWidth <= viewport.width, `${label}: the kit has no horizontal scrolling (${kitWidth}px wide)`);
+      check(await page.inputValue("#s0-cost") === "" && /Service 1, cost: choose what it costs/.test(await page.locator("#problems").innerText()),
+        `${label}: the kit publishes no cost the volunteer did not choose`);
       check((await unnamedControls(page, "#kit-form")).length === 0, `${label}: every kit form control has a name`);
+      await page.fill("#org-name", "家庭食物银行");
+      await page.waitForFunction(() => /Organization id: the name has/.test(document.querySelector("#problems")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+      check(/Organization id: the name has no letters a to z or digits to make an id from, so type a short id/.test(await page.locator("#problems").innerText()),
+        `${label}: a name in another script asks the volunteer for a short id in plain words`);
+      await page.click("#add-service");
+      await page.click("#add-service");
+      await page.getByRole("button", { name: "Remove service 1", exact: true }).click();
+      const legends = await page.locator(".service-form > legend").allInnerTexts();
+      const removeNames = await page.locator(".service-form > button.secondary").allInnerTexts();
+      check(JSON.stringify(legends) === JSON.stringify(["Service 1", "Service 2"]) && JSON.stringify(removeNames) === JSON.stringify(["Remove service 1", "Remove service 2"]),
+        `${label}: after a service is removed, the services are numbered as the problem list numbers them (${JSON.stringify(legends)})`);
+      await page.fill("#org-website", "https://my-real-pantry.example/");
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      check(await page.inputValue("#org-website") === "", `${label}: the example replaces every organization field, so no earlier entry ends up in it`);
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {

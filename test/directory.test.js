@@ -62,6 +62,40 @@ test("loads every valid site and skips the rest with a reason", async () => {
   }
 });
 
+test("a second site that publishes an organization id already loaded is skipped, so no card or card id appears twice", async () => {
+  const { impl } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://a.example/" }, { url: "https://mirror.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+    "https://mirror.example/services.json": pantry,
+  });
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.sites.map((s) => s.source), ["https://a.example/services.json"], "the first listed site wins");
+  assert.deepEqual(out.skipped.map((s) => s.url), ["https://mirror.example/", "https://a.example/"], "skipped sites keep the directory's order");
+  for (const s of out.skipped) assert.match(s.reason, /organization id linden-street-pantry is already listed/);
+});
+
+test("an unreachable site and a site on another services.json version are skipped with their reasons, and the rest still load", async () => {
+  const other = JSON.parse(pantry);
+  other.version = 2;
+  other.org.id = "other-pantry";
+  const { impl: base } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://down.example/" }, { url: "https://v2.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+    "https://v2.example/services.json": JSON.stringify(other),
+  });
+  /** @type {typeof fetch} */
+  const impl = async (input, init) => {
+    if (String(input).startsWith("https://down.example/")) throw new TypeError("fetch failed");
+    return base(input, init);
+  };
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.sites.map((s) => s.facts.org.id), ["linden-street-pantry"]);
+  assert.deepEqual(out.skipped, [
+    { url: "https://down.example/", reason: "services.json could not be read: fetch failed" },
+    { url: "https://v2.example/", reason: "services.json does not validate: $.version must be 1." },
+  ]);
+});
+
 test("skips a services.json over the size limit", async () => {
   const { impl } = fakeFetch({
     "https://hub.example/directory.json": directory([{ url: "https://a.example/" }]),
@@ -69,6 +103,37 @@ test("skips a services.json over the size limit", async () => {
   });
   const out = await loadDirectory("https://hub.example/directory.json", impl);
   assert.match(out.skipped[0].reason, /larger than/);
+});
+
+test("stops reading a services.json that never ends once it passes the size limit", { timeout: 5000 }, async () => {
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulled++;
+      controller.enqueue(new TextEncoder().encode(" ".repeat(64 * 1024)));
+    },
+  });
+  /** @type {typeof fetch} */
+  const impl = async (input) => String(input).endsWith("directory.json")
+    ? new Response(directory([{ url: "https://a.example/" }]))
+    : new Response(endless);
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.match(out.skipped[0].reason, /larger than/);
+  assert.ok(pulled <= MAX_BYTES / (64 * 1024) + 2, `read ${pulled} chunks`);
+});
+
+test("a site that never answers is skipped after the time limit, and the other sites still load", { timeout: 5000 }, async () => {
+  const { impl: base } = fakeFetch({
+    "https://hub.example/directory.json": directory([{ url: "https://slow.example/" }, { url: "https://a.example/" }]),
+    "https://a.example/services.json": pantry,
+  });
+  /** @type {typeof fetch} */
+  const impl = (input, init) => String(input).startsWith("https://slow.example/")
+    ? new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)))
+    : base(input, init);
+  const out = await loadDirectory("https://hub.example/directory.json", impl, { timeoutMs: 50 });
+  assert.deepEqual(out.sites.map((s) => s.facts.org.id), ["linden-street-pantry"]);
+  assert.deepEqual(out.skipped, [{ url: "https://slow.example/", reason: "services.json could not be read: no answer within 0.05 seconds" }]);
 });
 
 test("rejects a malformed directory", async () => {

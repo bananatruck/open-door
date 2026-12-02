@@ -80,6 +80,15 @@ function card(r) {
   return article;
 }
 
+/**
+ * Announce one line to screen readers. The results area itself is not a live region, so a search
+ * is announced by its summary instead of by reading every card.
+ * @param {string} text
+ */
+function announce(text) {
+  $("#results-status", HTMLElement).textContent = text;
+}
+
 /** @param {SearchOutput} out @param {"agent" | "form"} by */
 function render(out, by) {
   const box = $("#results", HTMLElement);
@@ -94,17 +103,27 @@ function render(out, by) {
     for (const a of out.interpreted) how.append(el("li", `${a.label}, from ${a.from}`));
     box.append(how);
   }
+  if (out.ignored.length) {
+    const unused = el("ul", "", { class: "unused", "aria-label": "Not used in this search" });
+    for (const i of out.ignored) unused.append(el("li", `Not used: "${i.value}" (${i.field === "query" ? "" : `the ${i.field} field, `}${i.reason})`));
+    box.append(unused);
+  }
   for (const r of out.results) box.append(card(r));
   if (!out.results.length) {
     box.append(el("p", "Nothing matches every filter.", { class: "empty" }));
     for (const c of out.closest) box.append(el("p", `Without "${c.label}": ${c.count} ${c.count === 1 ? "service" : "services"}.`, { class: "closest" }));
   }
   box.append(el("p", out.note, { class: "note" }));
+  announce(out.results.length ? summary.textContent : `${summary.textContent} Nothing matches every filter.`);
 }
 
 /** @param {object} args @param {"agent" | "form"} by */
 async function find(args, by) {
-  await ready;
+  const failure = await ready;
+  if (failure) {
+    announce(failure);
+    return { ok: false, reason: `${failure} There is nothing to search.` };
+  }
   const out = findServices(sites, args, { timeZone });
   lastResults = out.results;
   render(out, by);
@@ -113,14 +132,17 @@ async function find(args, by) {
 
 /** @param {{ org_id?: unknown, service_id?: unknown }} args */
 async function show(args) {
-  await ready;
+  const failure = await ready;
+  if (failure) return { ok: false, reason: failure };
   const target = lastResults.find((r) => (args.org_id === undefined || r.org_id === args.org_id) && (args.service_id === undefined || r.service_id === args.service_id));
   if (!target) return { ok: false, reason: lastResults.length ? "No result has that org_id and service_id. Call website_find_services first." : "There are no results yet. Call website_find_services first." };
   const node = document.getElementById(`card-${target.org_id}--${target.service_id}`);
   if (!node) return { ok: false, reason: "That card is not on the page." };
   for (const other of document.querySelectorAll(".card.highlight")) other.classList.remove("highlight");
   node.classList.add("highlight");
-  node.scrollIntoView({ behavior: "smooth", block: "center" });
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  announce(`Showing ${target.service_name} at ${target.org_name}.`);
   return { ok: true, shown: `${target.service_name} at ${target.org_name}` };
 }
 
@@ -199,8 +221,12 @@ async function bootAssistant() {
   show,
 };
 setupForm();
-const ready = loadAll().catch((error) => {
-  $("#results", HTMLElement).replaceChildren(el("p", `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}`, { class: "empty" }));
-  throw error;
+/** Resolves to "" once the directory is loaded, or to the message saying why it could not be. */
+const ready = loadAll().then(() => "", (error) => {
+  const message = `The directory could not be loaded: ${error instanceof Error ? error.message : String(error)}.`;
+  $("#results", HTMLElement).replaceChildren(el("p", message, { class: "empty" }));
+  announce(message);
+  console.warn(message);
+  return message;
 });
 await bootAssistant();
