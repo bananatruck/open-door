@@ -26,6 +26,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .masthead, main, footer { max-width: 80rem; margin: 0 auto; padding: 0 1.25rem; }
 .masthead { padding-top: 1.25rem; }
 .brand { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.topline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.lang-switch { display: flex; gap: .4rem; }
+.lang-switch button { margin-top: 0; padding: .35rem .8rem; background: #fff; color: var(--accent); border: 2px solid var(--accent); }
+.lang-switch button:hover { background: var(--accent-soft); }
+.lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; margin: .25rem 0 .5rem; }
 .lede { font-size: 1.1rem; max-width: 48rem; margin: 0 0 .75rem; }
 .notice { display: inline-block; background: #fff4d6; border-left: 4px solid var(--warm); padding: .4rem .75rem; margin: 0 0 1rem; }

@@ -223,6 +223,44 @@ async function main() {
       await page.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "food, but not Spanish, on saturday or sunday" }));
       const unused = await page.locator("#results .unused").innerText();
       check(/Not used: "spanish" \(said with a negative/.test(unused) && /Not used: "sunday" \(only one day/.test(unused), `${label}: the page says which words of a request the search did not use`);
+      // The same page in Spanish: the switch sets the page's language, every text of the page's own changes,
+      // the search reads Spanish, the choice is kept on reload for the visit, and English comes back.
+      const es = await context.newPage();
+      await es.goto(HUB);
+      await es.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      await es.getByRole("button", { name: "Español" }).click();
+      await es.selectOption("#f-category", "food");
+      await es.selectOption("#f-day", "sat");
+      await es.selectOption("#f-language", "es");
+      await es.check("#f-noid");
+      await es.click("#search button[type=submit]");
+      await es.waitForSelector("#results .card");
+      const esCards = await es.locator("#results .card h3").allInnerTexts();
+      const esSummary = await es.locator("#results .summary").innerText();
+      const esCard = await es.locator("#results .card").first().innerText();
+      check(await es.evaluate(() => document.documentElement.lang) === "es" && JSON.stringify(esCards) === JSON.stringify(formCards)
+        && esSummary === "Usted buscó: Comida, Sábado, Español, No piden identificación. 2 de 9 servicios coinciden."
+        && /Sábado de 09:00 a 12:00/.test(esCard) && /Idiomas: inglés, español/.test(esCard) && /No piden identificación/.test(esCard) && /Publicado por la organización/.test(esCard),
+        `${label}: in Spanish the form finds the same services and the summary and cards are in Spanish (${JSON.stringify({ esSummary, esCard })})`);
+      const untranslated = await es.evaluate(() => [...document.querySelectorAll("[data-i18n]")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null || n.tagName === "OPTION")
+        .map((n) => n.textContent ?? "").filter((text) => /\b(the|and|your|search|services|organization)\b/i.test(text) && !/services\.json|find_services/.test(text)));
+      check(untranslated.length === 0, `${label}: no text of the page's own is left in English in Spanish (${JSON.stringify(untranslated)})`);
+      await es.evaluate(() => /** @type {any} */ (window).openDoor.find({ query: "comida, pero no en español, el sábado o el domingo" }));
+      const esUnused = await es.locator("#results .unused").innerText();
+      check(/No usado: "espanol" \(lo dijo en negativo/.test(esUnused) && /No usado: "domingo" \(se busca un solo día/.test(esUnused),
+        `${label}: in Spanish the page says which words were not used, and why (${JSON.stringify(esUnused)})`);
+      const esWidth = await es.evaluate(() => document.documentElement.scrollWidth);
+      check(esWidth <= viewport.width, `${label}: the Spanish page has no horizontal scrolling (${esWidth}px wide)`);
+      await axe(es, `${label} help desk in Spanish`);
+      await es.reload();
+      await es.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      const kept = await es.evaluate(() => [document.documentElement.lang, document.querySelector("#results-heading")?.textContent, document.querySelector(".lang-switch [aria-pressed=true]")?.textContent]);
+      await es.getByRole("button", { name: "English" }).click();
+      const back = await es.evaluate(() => [document.documentElement.lang, document.querySelector("#results-heading")?.textContent]);
+      check(JSON.stringify(kept) === JSON.stringify(["es", "Servicios", "Español"]) && JSON.stringify(back) === JSON.stringify(["en", "Services"]),
+        `${label}: the language is kept on reload for the visit, and English comes back (${JSON.stringify({ kept, back })})`);
+      await es.close();
+
       await page.reload();
       await page.waitForSelector("#ns-input");
       await page.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);

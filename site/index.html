@@ -10,25 +10,32 @@
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to the help desk</a>
+    <a class="skip" href="#main" data-i18n="skip">Skip to the help desk</a>
     <header class="masthead">
-      <p class="brand"><img src="./favicon.svg" alt="" width="28" height="28"> Open Door</p>
+      <div class="topline">
+        <p class="brand"><img src="./favicon.svg" alt="" width="28" height="28"> Open Door</p>
+        <div class="lang-switch" role="group" aria-label="Language of this page" data-i18n-label="lang_group">
+          <button type="button" lang="en" data-lang="en" aria-pressed="true">English</button>
+          <button type="button" lang="es" data-lang="es" aria-pressed="false">Español</button>
+        </div>
+      </div>
       <h1 id="desk-name">Alder Creek Help Desk</h1>
-      <p class="lede">Free food, health care, showers, clothing and classes near you. The service cards come straight from what each organization publishes on its own site, with the date it last updated it, and the assistant is told to answer only from them.</p>
-      <p class="notice" id="sample-notice">Demo directory: the organizations here are fictional samples. Their services are not real.</p>
+      <p class="lede" data-i18n="lede">Free food, health care, showers, clothing and classes near you. The service cards come straight from what each organization publishes on its own site, with the date it last updated it, and the assistant is told to answer only from them.</p>
+      <p class="notice" id="sample-notice" data-i18n="sample_notice">Demo directory: the organizations here are fictional samples. Their services are not real.</p>
     </header>
 
     <main id="main">
       <div class="layout">
         <section id="assistant" class="panel assistant" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading">Ask in your own words</h2>
-          <p class="hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
+          <h2 id="assistant-heading" data-i18n="assistant_heading">Ask in your own words</h2>
+          <p class="hint" data-i18n="assistant_hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
+          <p id="assistant-lang" class="hint" data-i18n="assistant_english" hidden></p>
           <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
           <div id="agent-app">
             <div data-ns-slot="header"></div>
             <div data-ns-slot="chat"></div>
             <details class="activity">
-              <summary>What the agents did</summary>
+              <summary data-i18n="activity">What the agents did</summary>
               <div data-ns-slot="agents"></div>
             </details>
             <div data-ns-slot="settings"></div>
@@ -36,51 +43,51 @@
         </section>
 
         <section id="results-panel" class="panel" aria-labelledby="results-heading">
-          <h2 id="results-heading">Services</h2>
+          <h2 id="results-heading" data-i18n="results_heading">Services</h2>
           <form id="search" class="search" aria-describedby="search-help">
-            <p id="search-help" class="hint">Or search directly. This form uses no AI.</p>
+            <p id="search-help" class="hint" data-i18n="search_help">Or search directly. This form uses no AI.</p>
             <div class="fields">
-              <label>What you need
-                <select name="category" id="f-category"><option value="">Anything</option></select>
+              <label><span data-i18n="label_category">What you need</span>
+                <select name="category" id="f-category"><option value="" data-i18n="any_category">Anything</option></select>
               </label>
-              <label>Day
-                <select name="day" id="f-day"><option value="">Any day</option></select>
+              <label><span data-i18n="label_day">Day</span>
+                <select name="day" id="f-day"><option value="" data-i18n="any_day">Any day</option></select>
               </label>
-              <label>Language
-                <select name="language" id="f-language"><option value="">Any language</option></select>
+              <label><span data-i18n="label_language">Language</span>
+                <select name="language" id="f-language"><option value="" data-i18n="any_language">Any language</option></select>
               </label>
-              <label class="check"><input type="checkbox" name="no_id" id="f-noid"> No ID needed</label>
+              <label class="check"><input type="checkbox" name="no_id" id="f-noid"> <span data-i18n="no_id">No ID needed</span></label>
             </div>
-            <button type="submit">Search</button>
+            <button type="submit" data-i18n="search">Search</button>
           </form>
           <p id="results-status" class="visually-hidden" role="status"></p>
           <div id="results">
-            <p class="empty">Loading the organizations' published services.</p>
+            <p class="empty" data-i18n="loading">Loading the organizations' published services.</p>
           </div>
         </section>
       </div>
 
       <section class="panel" aria-labelledby="orgs-heading">
-        <h2 id="orgs-heading">Organizations in this directory</h2>
-        <p>Each one is its own agentic website: a page, a <code>services.json</code> file, and an agent network that other sites can link to.</p>
+        <h2 id="orgs-heading" data-i18n="orgs_heading">Organizations in this directory</h2>
+        <p><span data-i18n="orgs_intro_1">Each one is its own agentic website: a page, a </span><code>services.json</code><span data-i18n="orgs_intro_2"> file, and an agent network that other sites can link to.</span></p>
         <ul id="orgs" class="orgs"></ul>
         <div id="skipped"></div>
       </section>
 
       <section class="panel how" aria-labelledby="how-heading">
-        <h2 id="how-heading">How it works</h2>
+        <h2 id="how-heading" data-i18n="how_heading">How it works</h2>
         <ol>
-          <li>A pantry, clinic or drop-in center fills in one form in the <a href="./kit/">Open Door kit</a> and publishes the files it downloads on any free static host.</li>
-          <li>This help desk lists those sites in <a href="./directory.json">directory.json</a>. Its agent calls the page's <code>find_services</code> action, which reads each site's <code>services.json</code> with plain code, so hours and requirements are never made up by a model.</li>
-          <li>For a follow-up about one organization, the agent asks that organization's own published agent, which the runtime loads from its site and runs in your browser.</li>
+          <li><span data-i18n="how_1a">A pantry, clinic or drop-in center fills in one form in the </span><a href="./kit/" data-i18n="how_1_link">Open Door kit</a><span data-i18n="how_1b"> and publishes the files it downloads on any free static host.</span></li>
+          <li><span data-i18n="how_2a">This help desk lists those sites in </span><a href="./directory.json">directory.json</a><span data-i18n="how_2b">. Its agent calls the page's </span><code>find_services</code><span data-i18n="how_2c"> action, which reads each site's </span><code>services.json</code><span data-i18n="how_2d"> with plain code, so hours and requirements are never made up by a model.</span></li>
+          <li data-i18n="how_3">For a follow-up about one organization, the agent asks that organization's own published agent, which the runtime loads from its site and runs in your browser.</li>
         </ol>
-        <p>Without an AI key, the runtime's built-in scripted mock runs the agents and every reply starts with "(mock)". To use a real model, add your own key in AI model settings; it stays in your browser.</p>
-        <p><a class="button" href="./kit/">Publish your organization</a></p>
+        <p data-i18n="how_mock">Without an AI key, the runtime's built-in scripted mock runs the agents and every reply starts with "(mock)". To use a real model, add your own key in AI model settings; it stays in your browser.</p>
+        <p><a class="button" href="./kit/" data-i18n="publish">Publish your organization</a></p>
       </section>
     </main>
 
     <footer>
-      <p><a href="https://github.com/bananatruck/open-door">Source code</a> (MIT). The agent runtime is the open agentic web reference runtime, unmodified, under the Apache License 2.0.</p>
+      <p><a href="https://github.com/bananatruck/open-door" data-i18n="footer_source">Source code</a><span data-i18n="footer_rest"> (MIT). The agent runtime is the open agentic web reference runtime, unmodified, under the Apache License 2.0.</span></p>
     </footer>
   </body>
 </html>

@@ -11,7 +11,10 @@ import { minutes } from "./schema.js";
  * @typedef {{ source: string, facts: Facts }} Site
  * @typedef {{ query?: unknown, category?: unknown, day?: unknown, language?: unknown, no_id?: unknown }} SearchArgs
  * @typedef {{ category?: string, day?: string, relative?: { day: "today" | "tomorrow", now: Date }, at?: Date, language?: string, noId?: boolean }} Filters
- * @typedef {{ filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string }} Applied
+ * @typedef {{
+ *   filter: "category" | "day" | "language" | "no_id", value: string | boolean, label: string, from: string,
+ *   relative?: "today" | "tomorrow", days_by_zone?: Array<{ day: string, zones: string[] }>
+ * }} Applied
  * @typedef {{ field: string, value: string, reason: string }} Ignored
  * @typedef {{
  *   org_id: string, org_name: string, service_id: string, service_name: string, category: string,
@@ -117,7 +120,16 @@ const NEGATED_THROUGH = new Set([
 const CLAUSE = "|";
 /** Times the search cannot filter by, since it lists every opening on a day. */
 const TIME_WORDS = ["morning", "afternoon", "evening", "night", "noon", "midday", "late", "early", "ahora", "tarde", "noche"];
-const NOT_A_TIME = "times of day are not searched; every opening that day is listed";
+/** Why a word or field was not used, by code. The page shows each in its own language by this code. */
+export const REASONS = Object.freeze({
+  negated: "said with a negative, so it is not used as a filter",
+  second_category: "only one kind of help is searched at a time; search again for it",
+  second_day: "only one day is searched at a time; search again for it",
+  second_language: "only one language is searched at a time; search again for it",
+  time: "times of day are not searched; every opening that day is listed",
+  manana: "can mean tomorrow or morning, so no day was set from it",
+  not_boolean: "must be true or false",
+});
 
 /**
  * Every whole-word match in text among the lists, in the order they appear, as [key, word, index].
@@ -175,23 +187,23 @@ export function parseQuery(text) {
   const words = {};
   /** @type {Array<{ kind: string, word: string, reason: string, at: number }>} */
   const unread = [];
-  /** @type {Array<[keyof Filters & string, string, Record<string, string[]>]>} */
-  const kinds = [["category", "kind of help", CATEGORY_WORDS], ["day", "day", DAY_WORDS], ["language", "language", LANGUAGE_WORDS]];
-  for (const [kind, name, lists] of kinds) {
+  /** @type {Array<["category" | "day" | "language", Record<string, string[]>]>} */
+  const kinds = [["category", CATEGORY_WORDS], ["day", DAY_WORDS], ["language", LANGUAGE_WORDS]];
+  for (const [kind, lists] of kinds) {
     for (const [key, word, at] of allMatches(norm, lists)) {
-      if (negated(norm, at)) unread.push({ kind, word, reason: "said with a negative, so it is not used as a filter", at });
+      if (negated(norm, at)) unread.push({ kind, word, reason: REASONS.negated, at });
       else if (filters[kind] === undefined) {
         /** @type {Record<string, string>} */ (filters)[kind] = key;
         words[kind] = word;
       } else if (filters[kind] !== key && !unread.some((u) => u.kind === kind && u.word === word)) {
-        unread.push({ kind, word, reason: `only one ${name} is searched at a time; search again for it`, at });
+        unread.push({ kind, word, reason: REASONS[/** @type {"second_category" | "second_day" | "second_language"} */ (`second_${kind}`)], at });
       }
     }
   }
   for (const pattern of NO_ID) {
     const match = pattern.exec(norm);
     if (!match) continue;
-    if (negated(norm, match.index)) unread.push({ kind: "no_id", word: match[0].trim(), reason: "said with a negative, so it is not used as a filter", at: match.index });
+    if (negated(norm, match.index)) unread.push({ kind: "no_id", word: match[0].trim(), reason: REASONS.negated, at: match.index });
     else {
       filters.noId = true;
       words.no_id = match[0].trim();
@@ -199,10 +211,10 @@ export function parseQuery(text) {
     break;
   }
   for (const [word, at] of allMatches(norm, { time: TIME_WORDS }).map(([, w, i]) => /** @type {const} */ ([w, i]))) {
-    if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: NOT_A_TIME, at });
+    if (!unread.some((u) => u.word === word)) unread.push({ kind: "time", word, reason: REASONS.time, at });
   }
   for (const [, , at] of allMatches(norm, { manana: ["manana"] })) {
-    unread.push({ kind: "day", word: "mañana", reason: "can mean tomorrow or morning, so no day was set from it", at });
+    unread.push({ kind: "day", word: "mañana", reason: REASONS.manana, at });
   }
   unread.sort((a, b) => a.at - b.at);
   return { filters, words, unread: unread.map(({ kind, word, reason }) => ({ kind, word, reason })) };
@@ -314,7 +326,7 @@ export function interpret(args, clock) {
     // Each organization's today is resolved again in its own time zone when the services are matched.
     if (isRelative) filters.relative = { day: /** @type {"today" | "tomorrow"} */ (day.value), now: clock.now };
     const relative = day.value === "today" || day.value === "tomorrow" ? ` (${day.value}, in ${clock.timeZone})` : "";
-    interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from });
+    interpreted.push({ filter: "day", value: key, label: `${DAY_NAMES[key]}${relative}`, from: day.from, ...(isRelative ? { relative: /** @type {"today" | "tomorrow"} */ (day.value) } : {}) });
   }
   const language = pick("language", readLanguage);
   if (language) {
@@ -331,7 +343,7 @@ export function interpret(args, clock) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: "the no_id field" });
   } else if (args.no_id !== undefined && args.no_id !== false && args.no_id !== null) {
-    ignored.push({ field: "no_id", value: String(args.no_id), reason: "must be true or false" });
+    ignored.push({ field: "no_id", value: String(args.no_id), reason: REASONS.not_boolean });
   } else if (args.no_id !== false && parsed.filters.noId) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: `your words: "${parsed.words.no_id}"` });
@@ -411,6 +423,7 @@ export function findServices(sites, args, options = {}) {
       zonesByDay.set(key, [...(zonesByDay.get(key) ?? []), zone]);
     }
     const applied = interpreted.find((a) => a.filter === "day");
+    if (applied) applied.days_by_zone = [...zonesByDay].map(([day, zones]) => ({ day, zones }));
     if (zonesByDay.size > 1 && applied) {
       const which = relative.day === "today" ? "Today" : "Tomorrow";
       applied.label = `${which}: ${[...zonesByDay].map(([key, zones]) => `${DAY_NAMES[key]} in ${zones.join(" and ")}`).join(", ")}`;
