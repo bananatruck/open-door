@@ -29,6 +29,8 @@ export const LIMITS = Object.freeze({
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+// A closing time may also be 24:00, the end of the day, for an opening that runs until midnight.
+const CLOSE = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // C0 and C1 controls other than tab and newline, bidirectional controls, zero-width
 // characters and the Unicode tag block, which can hide text from a reader but not from a model.
@@ -170,9 +172,9 @@ function checkHours(value, path, fail) {
     for (const key of Object.keys(slot)) if (!["day", "open", "close"].includes(key)) fail(`${p}.${key}`, "is not a known field.");
     if (typeof slot.day !== "string" || !DAYS.includes(slot.day)) fail(`${p}.day`, `must be one of ${DAYS.join(", ")}.`);
     const open = typeof slot.open === "string" && TIME.test(slot.open) ? minutes(slot.open) : null;
-    const close = typeof slot.close === "string" && TIME.test(slot.close) ? minutes(slot.close) : null;
+    const close = typeof slot.close === "string" && CLOSE.test(slot.close) ? minutes(slot.close) : null;
     if (open === null) fail(`${p}.open`, "must be a 24-hour time written HH:MM.");
-    if (close === null) fail(`${p}.close`, "must be a 24-hour time written HH:MM.");
+    if (close === null) fail(`${p}.close`, "must be a 24-hour time written HH:MM, or 24:00 for midnight.");
     if (open === null || close === null || typeof slot.day !== "string") return;
     if (close <= open) return fail(p, "must close after it opens on the same day.");
     const ranges = byDay.get(slot.day) ?? [];

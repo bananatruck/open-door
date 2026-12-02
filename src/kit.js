@@ -48,7 +48,10 @@ export function factsFromForm(form) {
     for (const day of DAYS) {
       const h = s.days[day];
       if (!h || (!h.open && !h.close)) continue;
-      hours.push({ day, open: h.open, close: h.close });
+      // A time field cannot hold 24:00, so a volunteer enters midnight as 00:00; after an opening
+      // time it can only mean the end of that day.
+      const close = h.close === "00:00" && h.open && h.open !== "00:00" ? "24:00" : h.close;
+      hours.push({ day, open: h.open, close });
     }
     return {
       id,

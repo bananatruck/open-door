@@ -123,7 +123,11 @@ test("checks opening hours: day, format, order and overlaps", () => {
   assert.ok(hours([]).includes("$.services[0].hours must list at least one opening."));
   assert.ok(hours([{ day: "saturday", open: "09:00", close: "10:00" }])[0].startsWith("$.services[0].hours[0].day must be one of"));
   assert.ok(hours([{ day: "sat", open: "9:00", close: "10:00" }]).includes("$.services[0].hours[0].open must be a 24-hour time written HH:MM."));
-  assert.ok(hours([{ day: "sat", open: "09:00", close: "24:00" }]).includes("$.services[0].hours[0].close must be a 24-hour time written HH:MM."));
+  assert.ok(hours([{ day: "sat", open: "09:00", close: "24:30" }]).includes("$.services[0].hours[0].close must be a 24-hour time written HH:MM, or 24:00 for midnight."));
+  assert.ok(hours([{ day: "sat", open: "24:00", close: "24:00" }]).includes("$.services[0].hours[0].open must be a 24-hour time written HH:MM."), "24:00 only ends a day");
+  const midnight = valid();
+  midnight.services[0].hours = [{ day: "sat", open: "18:00", close: "24:00" }, { day: "sat", open: "09:00", close: "12:00" }];
+  assert.equal(validateFacts(midnight).ok, true, "an opening may run until midnight, written 24:00");
   assert.ok(hours([{ day: "sat", open: "10:00", close: "10:00" }]).includes("$.services[0].hours[0] must close after it opens on the same day."));
   assert.ok(hours([{ day: "sat", open: "09:00", close: "11:00" }, { day: "sat", open: "10:30", close: "12:00" }]).includes("$.services[0].hours[1] overlaps another opening on the same day."));
   const ok = valid();
