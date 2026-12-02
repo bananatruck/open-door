@@ -23,13 +23,13 @@ import { CATEGORIES, COSTS, DAYS, DAY_NAMES, LANGUAGES, isKey } from "./vocab.js
 
 /** Words that name a category, matched as whole words after lowercasing and removing accents. */
 const CATEGORY_WORDS = /** @type {Record<string, string[]>} */ ({
-  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "despensa"],
-  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "medico"],
-  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "lavanderia"],
-  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa"],
-  shelter: ["shelter", "bed", "beds", "housing", "albergue"],
-  legal: ["legal", "lawyer", "eviction", "abogado"],
-  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea"],
+  food: ["food", "foods", "grocery", "groceries", "pantry", "meal", "meals", "lunch", "dinner", "breakfast", "eat", "hungry", "produce", "vegetables", "fruit", "comida", "comidas", "alimentos", "despensa", "despensas"],
+  health: ["clinic", "doctor", "health", "medical", "nurse", "vaccine", "vaccines", "shot", "shots", "flu", "checkup", "sick", "prescription", "clinica", "clinicas", "medico", "medicos", "doctora", "salud", "vacuna", "vacunas", "enfermera"],
+  hygiene: ["shower", "showers", "laundry", "wash", "washer", "hygiene", "bathe", "ducha", "duchas", "lavanderia"],
+  clothing: ["clothes", "clothing", "coat", "coats", "jacket", "jackets", "shoes", "ropa", "abrigo", "abrigos", "chaqueta", "chaquetas", "zapatos"],
+  shelter: ["shelter", "bed", "beds", "housing", "albergue", "albergues", "refugio", "refugios", "vivienda"],
+  legal: ["legal", "lawyer", "eviction", "abogado", "abogados", "desalojo"],
+  learning: ["homework", "tutor", "tutoring", "class", "classes", "reading", "tarea", "tareas", "clase", "clases", "tutoria"],
 });
 
 const DAY_WORDS = /** @type {Record<string, string[]>} */ ({

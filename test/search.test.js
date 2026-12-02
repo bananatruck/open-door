@@ -31,6 +31,21 @@ test("parseQuery reads Spanish words", () => {
   assert.deepEqual(parseQuery("Necesito comida el sábado, sin identificación, hablo español").filters, { category: "food", day: "sat", language: "es", noId: true });
 });
 
+test("parseQuery reads common Spanish words and plurals for each kind of help", () => {
+  const cases = {
+    "¿Dónde hay duchas mañana?": "hygiene",
+    "alimentos para mi familia": "food",
+    "necesito una vacuna": "health",
+    "clínicas gratis": "health",
+    "zapatos y abrigos": "clothing",
+    "un refugio para esta noche": "shelter",
+    "abogados gratis": "legal",
+    "clases para niños": "learning",
+    "ayuda con las tareas": "learning",
+  };
+  for (const [text, category] of Object.entries(cases)) assert.equal(parseQuery(text).filters.category, category, text);
+});
+
 test("parseQuery matches whole words only", () => {
   assert.deepEqual(parseQuery("I need a sandwich at the eatery").filters, {}, "'eat' inside 'eatery' is not a match");
   assert.deepEqual(parseQuery("Is there an ideal place?").filters, {}, "'id' inside 'ideal' is not a match");
