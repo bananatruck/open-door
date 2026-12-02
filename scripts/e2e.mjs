@@ -7,6 +7,11 @@
 // - the help desk boots the runtime from its manifest, the no-model form finds the right services,
 //   and the scripted mock runs the whole chat flow: three partner networks on the other origin, the
 //   find_services action and its cards, and show_service's highlight;
+// - an overnight shelter (two openings either side of midnight) is open now at 02:00 and shows as one night;
+// - the help desk in Spanish: the switch sets the page's language, the form, cards, summary and
+//   not-used reasons are in Spanish, nothing of the page's own text is left in English, axe passes,
+//   and the choice is kept on reload;
+// - the kit takes a night as a closing time before the opening time, and a second opening on a day;
 // - axe finds no WCAG 2 A or AA violation on this project's own markup, focus is visible, and every
 //   form control has a name;
 // - an organization page works on its own;
