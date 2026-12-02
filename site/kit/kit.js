@@ -326,6 +326,7 @@ function fillExample() {
   $("#org-id", HTMLInputElement).value = "";
   $("#org-address", HTMLInputElement).value = EXAMPLE.org.address;
   $("#org-phone", HTMLInputElement).value = EXAMPLE.org.phone;
+  $("#org-website", HTMLInputElement).value = "";
   $("#org-sample", HTMLInputElement).checked = true;
   $("#services", HTMLElement).replaceChildren();
   serviceCount = 0;

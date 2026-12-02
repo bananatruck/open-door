@@ -224,8 +224,10 @@ async function main() {
       await page.waitForFunction(() => /Organization id: the name has/.test(document.querySelector("#problems")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
       check(/Organization id: the name has no letters a to z or digits to make an id from, so type a short id/.test(await page.locator("#problems").innerText()),
         `${label}: a name in another script asks the volunteer for a short id in plain words`);
+      await page.fill("#org-website", "https://my-real-pantry.example/");
       await page.click("#example");
       await page.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      check(await page.inputValue("#org-website") === "", `${label}: the example replaces every organization field, so no earlier entry ends up in it`);
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {
