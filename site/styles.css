@@ -86,6 +86,7 @@ code { background: #eef0f2; border-radius: 4px; padding: 0 .25rem; }
 .hours-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; align-items: center; margin-bottom: .3rem; }
 .hours-row .night { grid-column: 2 / -1; font-size: .9rem; color: var(--muted); }
 .hours-row .night:empty { display: none; }
+.hours-row[hidden] { display: none; }
 .checks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .checks > legend { width: 100%; }
 button.secondary { background: #fff; color: var(--accent); border: 2px solid var(--accent); }

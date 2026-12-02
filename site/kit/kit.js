@@ -70,15 +70,25 @@ function addService(values = {}) {
 
   const hours = el("fieldset", "", { class: "hours-grid", id: `${p}-hours` });
   hours.append(el("legend", "Opening hours (leave a day empty when closed; a closing time earlier than the opening time means the next morning)"));
+  const two = el("label", "", { class: "check" });
+  const twoBox = /** @type {HTMLInputElement} */ (el("input", "", { type: "checkbox", id: `${p}-two` }));
+  two.append(twoBox, "Some days have a second opening, such as 9 to 12 and 4 to 7");
+  hours.append(two);
   for (const day of DAYS) {
-    const row = el("div", "", { class: "hours-row" });
-    row.append(el("span", DAY_NAMES[day], { class: "day", id: `${p}-${day}-label` }));
-    row.append(el("input", "", { type: "time", id: `${p}-${day}-open`, "aria-label": `${DAY_NAMES[day]} opens` }));
-    row.append(el("span", "to", { "aria-hidden": "true" }));
-    row.append(el("input", "", { type: "time", id: `${p}-${day}-close`, "aria-label": `${DAY_NAMES[day]} closes`, "aria-describedby": `${p}-${day}-night` }));
-    row.append(el("span", "", { class: "night", id: `${p}-${day}-night` }));
-    hours.append(row);
+    for (const [suffix, again] of /** @type {const} */ ([["", ""], ["2", " again"]])) {
+      const row = el("div", "", { class: suffix ? "hours-row second" : "hours-row" });
+      if (suffix) row.hidden = true;
+      row.append(el("span", suffix ? "and" : DAY_NAMES[day], { class: "day", id: `${p}-${day}-label${suffix}` }));
+      row.append(el("input", "", { type: "time", id: `${p}-${day}-open${suffix}`, "aria-label": `${DAY_NAMES[day]} opens${again}` }));
+      row.append(el("span", "to", { "aria-hidden": "true" }));
+      row.append(el("input", "", { type: "time", id: `${p}-${day}-close${suffix}`, "aria-label": `${DAY_NAMES[day]} closes${again}`, "aria-describedby": `${p}-${day}-night${suffix}` }));
+      row.append(el("span", "", { class: "night", id: `${p}-${day}-night${suffix}` }));
+      hours.append(row);
+    }
   }
+  twoBox.addEventListener("change", () => {
+    for (const row of hours.querySelectorAll(".hours-row.second")) /** @type {HTMLElement} */ (row).hidden = !twoBox.checked;
+  });
   box.append(hours);
 
   const langs = el("fieldset", "", { class: "checks", id: `${p}-languages` });
@@ -135,9 +145,11 @@ function setService(p, v) {
   set(`${p}-cost`, v.cost);
   set(`${p}-eligibility`, v.eligibility);
   set(`${p}-notes`, v.notes);
-  for (const [day, h] of Object.entries(v.days ?? {})) {
-    set(`${p}-${day}-open`, h.open);
-    set(`${p}-${day}-close`, h.close);
+  for (const [day, entered] of Object.entries(v.days ?? {})) {
+    for (const [slot, h] of (Array.isArray(entered) ? entered : [entered]).slice(0, 2).entries()) {
+      set(`${p}-${day}-open${slot ? "2" : ""}`, h.open);
+      set(`${p}-${day}-close${slot ? "2" : ""}`, h.close);
+    }
   }
   for (const code of v.languages ?? []) /** @type {HTMLInputElement} */ (document.getElementById(`${p}-lang-${code}`)).checked = true;
   if (v.id_required) /** @type {HTMLInputElement} */ (document.getElementById(`${p}-idreq-${v.id_required}`)).checked = true;
@@ -152,9 +164,14 @@ function readForm() {
   const services = [];
   for (const box of document.querySelectorAll(".service-form")) {
     const p = `s${box.getAttribute("data-index")}`;
-    /** @type {Record<string, { open: string, close: string }>} */
+    /** @type {Record<string, Array<{ open: string, close: string }>>} */
     const days = {};
-    for (const day of DAYS) days[day] = { open: value(`${p}-${day}-open`), close: value(`${p}-${day}-close`) };
+    // The second openings count only while their boxes are shown.
+    const two = $(`#${p}-two`, HTMLInputElement, box).checked;
+    for (const day of DAYS) {
+      days[day] = [{ open: value(`${p}-${day}-open`), close: value(`${p}-${day}-close`) }];
+      if (two) days[day].push({ open: value(`${p}-${day}-open2`), close: value(`${p}-${day}-close2`) });
+    }
     const checked = /** @type {HTMLInputElement | null} */ (box.querySelector(`input[name="${p}-idreq"]:checked`));
     services.push({
       name: value(`${p}-name`),
@@ -207,7 +224,9 @@ function fieldFor(path, doc) {
       const day = opening?.field.day ?? doc.services?.[n]?.hours?.[Number(svc[3])]?.day;
       const morning = opening !== undefined && opening.field.day !== opening.day;
       const end = morning || svc[4] === "close" ? "close" : "open";
-      return { id: `${p}-${day}-${end}`, label: `${label}, ${DAY_NAMES[day] ?? "hours"}${svc[4] || morning ? ` ${end === "close" ? "closes" : "opens"}` : ""}` };
+      const second = opening?.field.slot === 1;
+      const which = `${DAY_NAMES[day] ?? "hours"}${second ? ", second opening" : ""}`;
+      return { id: `${p}-${day}-${end}${second ? "2" : ""}`, label: `${label}, ${which}${svc[4] || morning ? ` ${end === "close" ? "closes" : "opens"}` : ""}` };
     }
     if (field === "hours") return { id: `${p}-mon-open`, label: `${label}, opening hours` };
     if (field === "languages") return { id: `${p}-lang-en`, label: `${label}, languages` };
@@ -245,10 +264,14 @@ function showNights(form) {
   document.querySelectorAll(".service-form").forEach((box, n) => {
     const p = `s${box.getAttribute("data-index")}`;
     for (const day of DAYS) {
-      const note = document.getElementById(`${p}-${day}-night`);
-      const h = form.services[n]?.days[day];
-      const night = h && h.open && h.close && h.close !== "00:00" && h.close < h.open;
-      if (note) note.textContent = night ? `closes ${DAY_NAMES[nextDay(day)]} morning` : "";
+      const entered = form.services[n]?.days[day];
+      const list = Array.isArray(entered) ? entered : entered ? [entered] : [];
+      for (const suffix of ["", "2"]) {
+        const h = list[suffix ? 1 : 0];
+        const night = h && h.open && h.close && h.close !== "00:00" && h.close < h.open;
+        const note = document.getElementById(`${p}-${day}-night${suffix}`);
+        if (note) note.textContent = night ? `closes ${DAY_NAMES[nextDay(day)]} morning` : "";
+      }
     }
   });
 }

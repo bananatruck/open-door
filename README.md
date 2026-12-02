@@ -88,7 +88,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 - The help desk trusts the sites its own `directory.json` lists; it checks their files' shape, not who runs them.
 - The search understands a fixed word list, in English and some Spanish, and one kind of help, one day and one language per search; anything else is left to the fields a real model sets.
 - The search does not filter by a time of day such as "morning"; it lists every opening on a day and says it did not use the time. "Open now" is the one time it reads.
-- The kit's form takes one opening per day for each service; `services.json` allows several.
+- The kit's form takes at most two openings per day for each service; `services.json` allows more.
 - MVP Profile 0.2 and the reference runtime define no opening hours; `services.json` is Open Door's own format, and in it each opening falls within one day (midnight is written 24:00).
   A shelter open from 20:00 to 06:00 is published as two openings, until 24:00 and from 00:00 the next day.
   The organization page, the cards and the agents show such a pair as one night ("Friday 20:00 to Saturday 06:00"), and a search for either day, or for open now in the hours after midnight, finds it.
@@ -114,7 +114,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 Built from scratch on 2026-12-01 and 2026-12-02 as a second, separate entry to the Open Agentic Web Challenge.
 
 - Working and tested: the schema, search, directory, generator, kit with ZIP download, the help desk with its two website actions and three linked organization networks, the build with the upstream check, and the browser check.
-- Not done: real organizations, a real-model run, multiple openings per day in the kit, editing an existing site in the kit.
+- Not done: real organizations, a real-model run, more than two openings per day in the kit, editing an existing site in the kit.
 - How it was built: by AI coding agents directed by Kesh; see `submission/DEVPOST.md`.
 
 ## License

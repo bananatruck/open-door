@@ -106,6 +106,29 @@ test("each published opening is traced back to the form field it came from, so a
     "Saturday's opening overlaps the end of Friday night");
 });
 
+test("a day can hold two openings, such as 9 to 12 and 4 to 7, and the second can run overnight", () => {
+  const f = form();
+  f.services[0].days = {
+    sat: [{ open: "09:00", close: "12:00" }, { open: "16:00", close: "19:00" }],
+    mon: [{ open: "09:00", close: "12:00" }, { open: "20:00", close: "06:00" }],
+    wed: [{ open: "10:00", close: "11:00" }, { open: "", close: "" }],
+  };
+  const doc = factsFromForm(f);
+  assert.deepEqual(doc.services[0].hours, [
+    { day: "mon", open: "09:00", close: "12:00" },
+    { day: "mon", open: "20:00", close: "24:00" },
+    { day: "tue", open: "00:00", close: "06:00" },
+    { day: "wed", open: "10:00", close: "11:00" },
+    { day: "sat", open: "09:00", close: "12:00" },
+    { day: "sat", open: "16:00", close: "19:00" },
+  ], "an empty second opening is left out");
+  assert.deepEqual(validateFacts(doc).problems, []);
+  const overlapping = formHours({ thu: [{ open: "09:00", close: "13:00" }, { open: "12:00", close: "15:00" }] });
+  assert.deepEqual(overlapping.map((h) => h.field), [{ day: "thu", slot: 0, end: "open" }, { day: "thu", slot: 1, end: "open" }]);
+  f.services[0].days = { thu: [{ open: "09:00", close: "13:00" }, { open: "12:00", close: "15:00" }] };
+  assert.deepEqual(validateFacts(factsFromForm(f)).problems.map((p) => p.path), ["$.services[0].hours[1]"], "the second opening is the one reported");
+});
+
 test("the download has the site's files and a README that names the network file", async () => {
   const doc = factsFromForm(form());
   const result = validateFacts(doc);

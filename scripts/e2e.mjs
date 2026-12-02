@@ -329,6 +329,27 @@ async function main() {
       check(nightNote === "closes Saturday morning" && /^Ready/.test(nightReady) && /Service 1, Saturday overlaps another opening/.test(await overlap.innerText()) && await overlap.getAttribute("href") === "#s0-sat-open",
         `${label}: the kit takes a night as a closing time before the opening time, says it closes the next morning, publishes it either side of midnight, and points an overlap at its box`);
       await nightKit.close();
+
+      // A pantry open 9 to 12 and 4 to 7 on Saturday: the second opening's boxes appear when asked for.
+      const twoKit = await context.newPage();
+      await twoKit.goto(`${HUB}kit/`);
+      await twoKit.click("#example");
+      await twoKit.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+      const hiddenBefore = await twoKit.locator("#s0-sat-open2").isHidden();
+      await twoKit.getByLabel("Some days have a second opening").check();
+      await twoKit.fill("#s0-sat-open", "09:00");
+      await twoKit.fill("#s0-sat-close", "12:00");
+      await twoKit.getByLabel("Saturday opens again").fill("16:00");
+      await twoKit.getByLabel("Saturday closes again").fill("19:00");
+      await twoKit.waitForFunction(() => /"day": "sat",\s*"open": "16:00",\s*"close": "19:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      const twoReady = await twoKit.locator("#check").innerText();
+      const twoNamed = (await unnamedControls(twoKit, "#kit-form")).length;
+      const twoWidth = await twoKit.evaluate(() => document.documentElement.scrollWidth);
+      await twoKit.getByLabel("Some days have a second opening").uncheck();
+      await twoKit.waitForFunction(() => !/"open": "16:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      check(hiddenBefore && /^Ready/.test(twoReady) && twoNamed === 0 && twoWidth <= viewport.width && await twoKit.locator("#s0-sat-open2").isHidden(),
+        `${label}: the kit takes two openings on one day behind a checkbox, publishes both, and drops the second when the checkbox is cleared (${JSON.stringify({ hiddenBefore, twoReady, twoNamed, twoWidth })})`);
+      await twoKit.close();
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {
