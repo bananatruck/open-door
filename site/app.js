@@ -3,7 +3,7 @@
 import { loadDirectory } from "./src/directory.js";
 import { REASONS, findServices } from "./src/search.js";
 import { CATEGORIES, COSTS, DAYS, LANGUAGES } from "./src/vocab.js";
-import { LANGS, translate } from "./i18n.js";
+import { LANGS, loadLang, saveLang, translate } from "./i18n.js";
 
 /**
  * @typedef {import("./src/search.js").Site} Site
@@ -20,15 +20,7 @@ let timeZone = "America/Los_Angeles";
 let lastResults = [];
 
 /** The page's language, kept for the visit (this tab) so a reload or the next page keeps it. */
-const LANG_KEY = "open-door-lang";
-let lang = (() => {
-  try {
-    const saved = sessionStorage.getItem(LANG_KEY);
-    return saved && LANGS.includes(saved) ? saved : "en";
-  } catch {
-    return "en";
-  }
-})();
+let lang = loadLang();
 /** @param {string} key @param {Record<string, string | number>} [vars] */
 const t = (key, vars) => translate(lang, key, vars);
 /** @param {string} text */
@@ -271,11 +263,7 @@ function fillSelects() {
 /** Show the page in the chosen language: its own text, the form, and whatever it shows now. @param {string} next */
 function setLanguage(next) {
   lang = LANGS.includes(next) ? next : "en";
-  try {
-    sessionStorage.setItem(LANG_KEY, lang);
-  } catch {
-    // Storage can be off; the choice then lasts until the page is left.
-  }
+  saveLang(lang);
   document.documentElement.lang = lang;
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.getAttribute("data-i18n") ?? "");
   for (const node of document.querySelectorAll("[data-i18n-label]")) node.setAttribute("aria-label", t(node.getAttribute("data-i18n-label") ?? ""));

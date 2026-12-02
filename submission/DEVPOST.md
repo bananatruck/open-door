@@ -20,7 +20,7 @@ The open agentic web fits this exactly: a static site can publish an agent netwo
   For a follow-up about one organization, the agent calls that organization's own published network, which the runtime loads from its site and runs in the visitor's browser.
 - A plain search form gives the same results with no AI at all.
 - A search can ask what is open now, on each organization's own clock, and an overnight opening counts in the hours after midnight.
-- The help desk page's own text switches between English and Spanish.
+- The help desk's and the kit's own text switches between English and Spanish, and the choice carries from one to the other.
 - The three sample organizations are fictional and every page says so.
 
 How to check it in three minutes: open the live demo, ask "Where can I get groceries on Saturday without ID? I speak Spanish.", and watch two cards appear with their sources; then open the kit, select "Fill in an example" and download the site.
@@ -55,7 +55,7 @@ With your own key in AI model settings a real model runs the same agents.
 
 - Pilot with one real pantry or clinic directory and its volunteers.
 - More than two openings per day and editing an existing site in the kit.
-- Spanish for the kit and the organization pages, and more languages for the help desk.
+- Spanish for the generated organization pages, and more languages for the help desk and the kit.
 - More languages in the plain-words search.
 
 ## Built with
