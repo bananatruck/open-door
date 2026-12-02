@@ -41,7 +41,7 @@ With your own key in AI model settings a real model runs the same agents.
 
 - The kit's download passes the partner's own builder and partner checker, unmodified, and its assistant answers in the browser.
 - Facts reach the page through deterministic code from the organization's own file, so the cards are right even if a model's wording is not.
-- 55 unit and integration tests and 62 browser checks, all run in CI.
+- 71 unit and integration tests and 86 browser checks, all run in CI.
 
 ## What we learned
 
