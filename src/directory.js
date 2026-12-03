@@ -47,7 +47,11 @@ async function fetchJson(url, fetchImpl, timeoutMs) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     text = await readLimited(response);
   } catch (error) {
-    throw controller.signal.aborted ? controller.signal.reason : error;
+    if (controller.signal.aborted) throw controller.signal.reason;
+    // A refused file (an HTTP error, or too large) may still be arriving: abort its transfer, which also
+    // ends an unread body, and report the refusal rather than the abort.
+    controller.abort(error);
+    throw error;
   } finally {
     clearTimeout(timer);
   }

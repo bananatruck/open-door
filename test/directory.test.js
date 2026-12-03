@@ -180,3 +180,26 @@ test("over real HTTP, a site that sends its headers and stalls, one that drips, 
     server.close();
   }
 });
+
+test("a refused services.json (an HTTP error, or a Content-Length over the limit) has its transfer aborted, and keeps its own reason", async () => {
+  /** @type {Record<string, AbortSignal | undefined>} */
+  const signals = {};
+  /** @type {typeof fetch} */
+  const impl = async (input, init) => {
+    const url = String(input);
+    signals[url] = init?.signal ?? undefined;
+    if (url.endsWith("directory.json")) return new Response(directory([{ url: "https://down.example/" }, { url: "https://huge.example/" }]));
+    // A body that never ends, as a server still sending would give.
+    const body = new ReadableStream({ pull: () => new Promise(() => {}) });
+    if (url.startsWith("https://down.example/")) return new Response(body, { status: 500 });
+    return new Response(body, { headers: { "content-length": String(MAX_BYTES + 1) } });
+  };
+  const out = await loadDirectory("https://hub.example/directory.json", impl);
+  assert.deepEqual(out.skipped, [
+    { url: "https://down.example/", reason: "services.json could not be read: HTTP 500" },
+    { url: "https://huge.example/", reason: `services.json could not be read: larger than ${MAX_BYTES} bytes` },
+  ]);
+  assert.equal(signals["https://down.example/services.json"]?.aborted, true, "the HTTP 500 transfer is aborted");
+  assert.equal(signals["https://huge.example/services.json"]?.aborted, true, "the oversized transfer is aborted");
+  assert.equal(signals["https://hub.example/directory.json"]?.aborted, false, "a file read in full is not aborted");
+});
