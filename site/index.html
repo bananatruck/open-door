@@ -25,26 +25,21 @@
     </header>
 
     <main id="main">
-      <div class="layout">
-        <section id="assistant" class="panel assistant" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading" data-i18n="assistant_heading">Ask in your own words</h2>
-          <p class="hint" data-i18n="assistant_hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
-          <p id="assistant-lang" class="hint" data-i18n="assistant_english" hidden></p>
-          <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
-          <div id="agent-app">
-            <div data-ns-slot="header"></div>
-            <div data-ns-slot="chat"></div>
-            <details class="activity">
-              <summary data-i18n="activity">What the agents did</summary>
-              <div data-ns-slot="agents"></div>
-            </details>
-            <div data-ns-slot="settings"></div>
-          </div>
-        </section>
+      <section class="threshold" aria-labelledby="view-heading">
+        <h2 id="view-heading" class="visually-hidden" data-i18n="view_heading">Two views of this page</h2>
+        <button type="button" id="view-switch" class="view-switch" role="switch" aria-checked="false" aria-label="Show where an agent can act on this page" data-i18n-label="view_label" aria-describedby="view-caption" data-view-toggle>
+          <span class="side side-person" data-i18n="view_person">As a person sees it</span>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span class="side side-agent" data-i18n="view_agent">As an agent can act on it</span>
+        </button>
+        <p id="view-caption" class="view-caption" data-i18n="view_caption_person">This is the help desk as a visitor sees it. Turn the switch to mark every place where an agent can act on the same page.</p>
+        <div id="published" class="published agent-only"></div>
+      </section>
 
-        <section id="results-panel" class="panel" aria-labelledby="results-heading">
+      <div class="layout">
+        <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading">
           <h2 id="results-heading" data-i18n="results_heading">Services</h2>
-          <form id="search" class="search" aria-describedby="search-help">
+          <form id="search" class="search agent-mark" aria-describedby="search-help">
             <p id="search-help" class="hint" data-i18n="search_help">Or search directly. This form uses no AI.</p>
             <div class="fields">
               <label><span data-i18n="label_category">What you need</span>
@@ -57,24 +52,42 @@
                 <select name="language" id="f-language"><option value="" data-i18n="any_language">Any language</option></select>
               </label>
               <label class="check"><input type="checkbox" name="no_id" id="f-noid"> <span data-i18n="no_id">No ID needed</span></label>
+              <button type="submit" data-i18n="search">Search</button>
             </div>
-            <button type="submit" data-i18n="search">Search</button>
+            <p class="agent-note"><code>website_find_services</code><span data-i18n="agent_form"> sets these same four filters, and its results appear here as cards.</span></p>
           </form>
           <p id="results-status" class="visually-hidden" role="status"></p>
           <div id="results">
             <p class="empty" data-i18n="loading">Loading the organizations' published services.</p>
           </div>
         </section>
+
+        <section id="assistant" class="assistant agent-mark" aria-labelledby="assistant-heading">
+          <h2 id="assistant-heading" data-i18n="assistant_heading">Ask in your own words</h2>
+          <p class="hint" data-i18n="assistant_hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
+          <p id="assistant-lang" class="hint" data-i18n="assistant_english" hidden></p>
+          <p class="agent-note"><span data-i18n="agent_chat_1">This chat runs the site's </span><code>help_desk</code><span data-i18n="agent_chat_2"> network, published in </span><code>help_desk.network.json</code><span data-i18n="agent_chat_3">, here in your browser.</span></p>
+          <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div data-ns-slot="chat"></div>
+            <details class="activity">
+              <summary data-i18n="activity">What the agents did</summary>
+              <div data-ns-slot="agents"></div>
+            </details>
+            <div data-ns-slot="settings"></div>
+          </div>
+        </section>
       </div>
 
-      <section class="panel" aria-labelledby="orgs-heading">
+      <section class="section orgs-section" aria-labelledby="orgs-heading">
         <h2 id="orgs-heading" data-i18n="orgs_heading">Organizations in this directory</h2>
         <p><span data-i18n="orgs_intro_1">Each one is its own agentic website: a page, a </span><code>services.json</code><span data-i18n="orgs_intro_2"> file, and an agent network that other sites can link to.</span></p>
         <ul id="orgs" class="orgs"></ul>
         <div id="skipped"></div>
       </section>
 
-      <section class="panel how" aria-labelledby="how-heading">
+      <section class="section how" aria-labelledby="how-heading">
         <h2 id="how-heading" data-i18n="how_heading">How it works</h2>
         <ol>
           <li><span data-i18n="how_1a">A pantry, clinic or drop-in center fills in one form in the </span><a href="./kit/" data-i18n="how_1_link">Open Door kit</a><span data-i18n="how_1b"> and publishes the files it downloads on any free static host.</span></li>
