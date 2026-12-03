@@ -41,7 +41,7 @@ To use a real model, open AI model settings under the chat and add your own key 
 
 ## Run it locally
 
-Node 22 or newer.
+Node 22.13 or a later Node 22, or Node 24 or newer (ESLint 10 does not run on Node 23 or on Node 22 before 22.13).
 
 ```sh
 npm ci
