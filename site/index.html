@@ -3,104 +3,311 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>Open Door - Alder Creek Help Desk</title>
     <meta name="description" content="Find free food, health care, showers, clothing and classes, answered from each organization's own published facts by an agent that runs in your browser.">
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="preload" href="./fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <a class="skip" href="#main" data-i18n="skip">Skip to the help desk</a>
-    <header class="masthead">
-      <div class="topline">
-        <p class="brand"><img src="./favicon.svg" alt="" width="28" height="28"> Open Door</p>
-        <div class="lang-switch" role="group" aria-label="Language of this page" data-i18n-label="lang_group">
-          <button type="button" lang="en" data-lang="en" aria-pressed="true">English</button>
-          <button type="button" lang="es" data-lang="es" aria-pressed="false">Español</button>
+    <a class="skip" href="#desk" data-i18n="skip">Skip to the help desk</a>
+    <header class="site-header">
+      <div class="bar">
+        <a class="brand" href="#top"><img src="./favicon.svg" alt="" width="28" height="28"> Open Door</a>
+        <nav class="bar-nav" aria-label="On this page" data-i18n-label="nav_label">
+          <a href="#how" data-i18n="nav_how">How it works</a>
+          <a href="#example" data-i18n="nav_example">Example</a>
+          <a href="#limits" data-i18n="nav_limits">Limits</a>
+        </nav>
+        <div class="bar-end">
+          <div class="lang-switch" role="group" aria-label="Language of this page" data-i18n-label="lang_group">
+            <button type="button" lang="en" data-lang="en" aria-pressed="true">English</button>
+            <button type="button" lang="es" data-lang="es" aria-pressed="false">Español</button>
+          </div>
+          <a class="btn btn-accent bar-cta" href="#desk" data-i18n="nav_open">Open the help desk</a>
         </div>
       </div>
-      <h1 id="desk-name">Alder Creek Help Desk</h1>
-      <p class="lede" data-i18n="lede">Free food, health care, showers, clothing and classes near you. The service cards come straight from what each organization publishes on its own site, with the date it last updated it, and the assistant is told to answer only from them.</p>
-      <p class="notice" id="sample-notice" data-i18n="sample_notice">Demo directory: the organizations here are fictional samples. Their services are not real.</p>
     </header>
 
     <main id="main">
-      <section class="threshold" aria-labelledby="view-heading">
-        <h2 id="view-heading" class="visually-hidden" data-i18n="view_heading">Two views of this page</h2>
-        <button type="button" id="view-switch" class="view-switch" role="switch" aria-checked="false" aria-label="Show where an agent can act on this page" data-i18n-label="view_label" aria-describedby="view-caption" data-view-toggle>
-          <span class="side side-person" data-i18n="view_person">As a person sees it</span>
-          <span class="track" aria-hidden="true"><span class="knob"></span></span>
-          <span class="side side-agent" data-i18n="view_agent">As an agent can act on it</span>
-        </button>
-        <p id="view-caption" class="view-caption" data-i18n="view_caption_person">This is the help desk as a visitor sees it. Turn the switch to mark every place where an agent can act on the same page.</p>
-        <div id="published" class="published agent-only"></div>
+      <section class="hero wrap" id="top" aria-labelledby="hero-title">
+        <div class="hero-left">
+          <p class="pill status-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="hero_pill">Runs in your browser, no account</span></p>
+          <h1 id="hero-title" data-i18n="hero_title">Find free food and care, with hours straight from the source</h1>
+        </div>
+        <div class="hero-right">
+          <p data-i18n="hero_p1">Ask in your own words, or pick what you need, the day and your language. You get cards with the hours, whether ID is needed and who can come.</p>
+          <p data-i18n="hero_p2">Every card is read from the organization's own published file, so the hours on it are never made up by a model.</p>
+          <a class="btn btn-accent btn-arrow" href="#desk" id="hero-cta"><span data-i18n="hero_cta">Try the sample help desk</span></a>
+        </div>
+        <ul class="tags" aria-label="What it helps you find" data-i18n-label="tags_label">
+          <li data-i18n="cat_food">Food</li>
+          <li data-i18n="cat_health">Health care</li>
+          <li data-i18n="cat_hygiene">Showers and laundry</li>
+          <li data-i18n="cat_clothing">Clothing</li>
+          <li data-i18n="cat_shelter">Shelter</li>
+          <li data-i18n="cat_learning">Classes and homework help</li>
+          <li data-i18n="tag_languages">English and Spanish</li>
+        </ul>
       </section>
 
-      <div class="layout">
-        <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading">
-          <h2 id="results-heading" data-i18n="results_heading">Services</h2>
-          <form id="search" class="search agent-mark" aria-describedby="search-help">
-            <p id="search-help" class="hint" data-i18n="search_help">Or search directly. This form uses no AI.</p>
-            <div class="fields">
-              <label><span data-i18n="label_category">What you need</span>
-                <select name="category" id="f-category"><option value="" data-i18n="any_category">Anything</option></select>
-              </label>
-              <label><span data-i18n="label_day">Day</span>
-                <select name="day" id="f-day"><option value="" data-i18n="any_day">Any day</option></select>
-              </label>
-              <label><span data-i18n="label_language">Language</span>
-                <select name="language" id="f-language"><option value="" data-i18n="any_language">Any language</option></select>
-              </label>
-              <label class="check"><input type="checkbox" name="no_id" id="f-noid"> <span data-i18n="no_id">No ID needed</span></label>
-              <button type="submit" data-i18n="search">Search</button>
+      <section class="art wrap" aria-labelledby="demo-heading">
+        <h2 id="demo-heading" class="visually-hidden" data-i18n="demo_heading">The sample help desk, as a person sees it and as an agent can act on it</h2>
+        <div class="paint-panel">
+          <svg class="paint" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="paint-base" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffd9b8" />
+                <stop offset="0.4" stop-color="#ffb985" />
+                <stop offset="0.72" stop-color="#ff9b57" />
+                <stop offset="1" stop-color="#ffd2ad" />
+              </linearGradient>
+              <filter id="paint-brush" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency="0.0019 0.026" numOctaves="3" seed="41" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="180" xChannelSelector="R" yChannelSelector="G" result="moved" />
+                <feGaussianBlur in="moved" stdDeviation="3.5" />
+              </filter>
+            </defs>
+            <rect width="1200" height="760" fill="url(#paint-base)" />
+            <g filter="url(#paint-brush)" transform="rotate(-18 600 380)">
+              <rect x="-300" y="-70" width="1800" height="90" fill="#ff8a3d" opacity="0.45" />
+              <rect x="-300" y="50" width="1800" height="60" fill="#fff1e4" opacity="0.85" />
+              <rect x="-300" y="150" width="1800" height="120" fill="#ff8a3d" opacity="0.5" />
+              <rect x="-300" y="305" width="1800" height="55" fill="#ffeadb" opacity="0.8" />
+              <rect x="-300" y="395" width="1800" height="140" fill="#ffa564" opacity="0.6" />
+              <rect x="-300" y="565" width="1800" height="50" fill="#fff4ea" opacity="0.75" />
+              <rect x="-300" y="645" width="1800" height="120" fill="#f0782a" opacity="0.42" />
+              <rect x="-300" y="795" width="1800" height="80" fill="#ffe3cc" opacity="0.8" />
+            </g>
+          </svg>
+          <div class="art-controls">
+            <button type="button" id="demo-toggle" class="pill demo-toggle" data-i18n="demo_pause">Pause the walkthrough</button>
+          </div>
+          <div class="window" id="demo" data-stage="agent">
+            <div class="window-bar">
+              <span class="window-name"><img src="./favicon.svg" alt="" width="18" height="18"> <span id="demo-desk">Alder Creek Help Desk</span></span>
+              <span class="window-sample" data-i18n="demo_sample">Sample directory: fictional organizations</span>
+              <span class="demo-switch" aria-hidden="true">
+                <span class="side side-person" data-i18n="view_person">As a person sees it</span>
+                <span class="track"><span class="knob"></span></span>
+                <span class="side side-agent" data-i18n="view_agent">As an agent can act on it</span>
+              </span>
             </div>
-            <p class="agent-note"><code>website_find_services</code><span data-i18n="agent_form"> sets these same four filters, and its results appear here as cards.</span></p>
-          </form>
-          <p id="results-status" class="visually-hidden" role="status"></p>
-          <div id="results">
-            <p class="empty" data-i18n="loading">Loading the organizations' published services.</p>
+            <div class="window-body" id="demo-body" inert>
+              <div class="demo-ask">
+                <p class="demo-label" data-i18n="assistant_heading">Ask in your own words</p>
+                <p class="demo-question"><span id="demo-typed"></span><span class="caret" aria-hidden="true"></span></p>
+                <p class="demo-note"><code>website_find_services</code><span data-i18n="agent_form"> sets these same four filters, and its results appear here as cards.</span></p>
+              </div>
+              <div class="demo-result" id="demo-result"></div>
+              <div class="demo-published" id="demo-published"></div>
+            </div>
           </div>
-        </section>
-
-        <section id="assistant" class="assistant agent-mark" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading" data-i18n="assistant_heading">Ask in your own words</h2>
-          <p class="hint" data-i18n="assistant_hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
-          <p id="assistant-lang" class="hint" data-i18n="assistant_english" hidden></p>
-          <p class="agent-note"><span data-i18n="agent_chat_1">This chat runs the site's </span><code>help_desk</code><span data-i18n="agent_chat_2"> network, published in </span><code>help_desk.network.json</code><span data-i18n="agent_chat_3">, here in your browser.</span></p>
-          <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
-          <div id="agent-app">
-            <div data-ns-slot="header"></div>
-            <div data-ns-slot="chat"></div>
-            <details class="activity">
-              <summary data-i18n="activity">What the agents did</summary>
-              <div data-ns-slot="agents"></div>
-            </details>
-            <div data-ns-slot="settings"></div>
-          </div>
-        </section>
-      </div>
-
-      <section class="section orgs-section" aria-labelledby="orgs-heading">
-        <h2 id="orgs-heading" data-i18n="orgs_heading">Organizations in this directory</h2>
-        <p><span data-i18n="orgs_intro_1">Each one is its own agentic website: a page, a </span><code>services.json</code><span data-i18n="orgs_intro_2"> file, and an agent network that other sites can link to.</span></p>
-        <ul id="orgs" class="orgs"></ul>
-        <div id="skipped"></div>
+          <p class="window-caption" data-i18n="demo_caption">This is the help desk further down this page, running its own search on the sample question with the real sample files: first as a person sees it, then as an agent can act on it.</p>
+        </div>
       </section>
 
-      <section class="section how" aria-labelledby="how-heading">
-        <h2 id="how-heading" data-i18n="how_heading">How it works</h2>
-        <ol>
-          <li><span data-i18n="how_1a">A pantry, clinic or drop-in center fills in one form in the </span><a href="./kit/" data-i18n="how_1_link">Open Door kit</a><span data-i18n="how_1b"> and publishes the files it downloads on any free static host.</span></li>
-          <li><span data-i18n="how_2a">This help desk lists those sites in </span><a href="./directory.json">directory.json</a><span data-i18n="how_2b">. Its agent calls the page's </span><code>find_services</code><span data-i18n="how_2c"> action, which reads each site's </span><code>services.json</code><span data-i18n="how_2d"> with plain code, so hours and requirements are never made up by a model.</span></li>
-          <li data-i18n="how_3">For a follow-up about one organization, the agent asks that organization's own published agent, which the runtime loads from its site and runs in your browser.</li>
+      <section class="fact-strip wrap" aria-labelledby="facts-heading">
+        <h2 id="facts-heading" class="visually-hidden" data-i18n="facts_heading">At a glance</h2>
+        <div class="fact">
+          <h3 data-i18n="fact1_title">Hours from the source</h3>
+          <p data-i18n="fact1_text">Each card links the organization's own file and the date it last updated it.</p>
+        </div>
+        <div class="fact">
+          <h3 data-i18n="fact2_title">Works without AI</h3>
+          <p data-i18n="fact2_text">The search form uses no AI at all. The assistant is there if you want it.</p>
+        </div>
+        <div class="fact">
+          <h3 data-i18n="fact3_title">English and Spanish</h3>
+          <p data-i18n="fact3_text">One button switches the help desk and the kit, and the choice carries from one to the other.</p>
+        </div>
+        <div class="fact">
+          <h3 data-i18n="fact4_title">Free for the organization</h3>
+          <p data-i18n="fact4_text">One form makes a complete site to host on any free static host. No server, no account, no AI bill.</p>
+        </div>
+      </section>
+
+      <section class="how wrap" id="how" aria-labelledby="how-heading">
+        <div class="section-head">
+          <h2 id="how-heading" data-i18n="how_heading">How it works</h2>
+          <p data-i18n="how_intro">Each organization publishes its own facts once. The help desk reads them with plain code, and the same page works for a person and for an agent acting for them.</p>
+        </div>
+        <ol class="diagram">
+          <li class="node">
+            <p class="node-step" data-i18n="how_node1">Each organization's own site</p>
+            <p class="chips"><code>services.json</code> <code>agent-manifest.json</code></p>
+            <p><span data-i18n="how_1a">A pantry, clinic or drop-in center fills in one form in the </span><a href="./kit/" data-i18n="how_1_link">Open Door kit</a><span data-i18n="how_1b"> and publishes the files it downloads on any free static host.</span></p>
+          </li>
+          <li class="node">
+            <p class="node-step" data-i18n="how_node2">This help desk</p>
+            <p class="chips"><code>directory.json</code> <code>find_services</code></p>
+            <p><span data-i18n="how_2a">This help desk lists those sites in </span><a href="./directory.json">directory.json</a><span data-i18n="how_2b">. Its agent calls the page's </span><code>find_services</code><span data-i18n="how_2c"> action, which reads each site's </span><code>services.json</code><span data-i18n="how_2d"> with plain code, so hours and requirements are never made up by a model.</span></p>
+          </li>
+          <li class="node">
+            <p class="node-step" data-i18n="how_node3">A follow-up question</p>
+            <p class="chips"><code>help_desk</code> <code>show_service</code></p>
+            <p data-i18n="how_3">For a follow-up about one organization, the agent asks that organization's own published agent, which the runtime loads from its site and runs in your browser.</p>
+          </li>
         </ol>
-        <p data-i18n="how_mock">Without an AI key, the runtime's built-in scripted mock runs the agents and every reply starts with "(mock)". To use a real model, add your own key in AI model settings; it stays in your browser.</p>
-        <p><a class="button" href="./kit/" data-i18n="publish">Publish your organization</a></p>
+        <p class="how-mock" data-i18n="how_mock">Without an AI key, the runtime's built-in scripted mock runs the agents and every reply starts with "(mock)". To use a real model, add your own key in AI model settings; it stays in your browser.</p>
+        <p><a class="btn btn-ink" href="./kit/" data-i18n="publish">Publish your organization</a></p>
+      </section>
+
+      <section class="proofs wrap" aria-labelledby="proofs-heading">
+        <h2 id="proofs-heading" class="visually-hidden" data-i18n="proofs_heading">What you can check</h2>
+        <div class="proof">
+          <div class="proof-text">
+            <h3 data-i18n="proof1_title">Every card says where it came from</h3>
+            <p data-i18n="proof1_text">The hours, the languages and whether ID is needed come from the organization's own services.json, with the date it last updated it and a link to its own site.</p>
+          </div>
+          <div class="proof-live" id="proof-card" inert></div>
+        </div>
+        <div class="proof proof-flip">
+          <div class="proof-text">
+            <h3 data-i18n="proof2_title">One switch shows what an agent can use</h3>
+            <p data-i18n="proof2_text">Turn the switch on the help desk and every place an agent can act is marked in orange. Nothing is hidden in either view, and the actions and files listed are read from the site's own agent-manifest.json.</p>
+          </div>
+          <div class="proof-live proof-agent" id="proof-published"></div>
+        </div>
+        <div class="proof">
+          <div class="proof-text">
+            <h3 data-i18n="proof3_title">A pantry publishes with one form</h3>
+            <p data-i18n="proof3_text">The kit lists every problem before it allows the download, and runs entirely in the browser. This is the site its example downloads.</p>
+          </div>
+          <div class="proof-live proof-files">
+            <p class="files-head"><code>maple-avenue-community-fridge/</code></p>
+            <ul class="file-tree">
+              <li><code>index.html</code> <span data-i18n="file_page">a plain page for people</span></li>
+              <li><code>services.json</code> <span data-i18n="file_facts">the facts, for directories</span></li>
+              <li><code>agent-manifest.json</code> <span data-i18n="file_manifest">what an agent can use here</span></li>
+              <li><code>maple_avenue_community_fridge.network.json</code> <span data-i18n="file_network">its agent network</span></li>
+              <li><code>.well-known/</code> <code>bridge/</code> <span data-i18n="file_discovery">discovery files and the action bridge</span></li>
+              <li><code>runtime/</code> <span data-i18n="file_runtime">the reference runtime, unmodified</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="example wrap" id="example" aria-labelledby="example-heading">
+        <div class="example-card">
+          <p class="pill scenario-pill" data-i18n="example_pill">Scenario, with the sample directory</p>
+          <h2 id="example-heading" data-i18n="example_heading">Saturday groceries, without ID, in Spanish</h2>
+          <ol class="steps">
+            <li data-i18n="example_1">Someone needs groceries for the weekend. They speak Spanish and have no ID with them.</li>
+            <li data-i18n="example_2">They ask: "Where can I get groceries on Saturday without ID? I speak Spanish."</li>
+            <li data-i18n="example_3">Two cards come back: Grocery pantry at Linden Street Pantry, Saturday 09:00 to 12:00, and Saturday produce table at Riverside Commons Center, Saturday 13:00 to 15:00. Neither asks for ID, and both serve Spanish.</li>
+            <li data-i18n="example_4">Each card links the organization's own file and its last update. The assistant is told to answer only from the cards and to suggest calling to confirm.</li>
+          </ol>
+          <p class="example-note" data-i18n="example_note">The organizations in this scenario are fictional samples, and so are their services.</p>
+        </div>
+      </section>
+
+      <section class="limits wrap" id="limits" aria-labelledby="limits-heading">
+        <div class="section-head">
+          <h2 id="limits-heading" data-i18n="limits_heading">What it does not do</h2>
+        </div>
+        <ul class="limit-list">
+          <li data-i18n="limit_1">The organizations here are fictional samples. No real organization uses Open Door yet.</li>
+          <li data-i18n="limit_2">Without an AI key, a scripted demo runs the assistant. It is not a model, and every reply it writes starts with "(mock)".</li>
+          <li data-i18n="limit_3">A real model can still word a reply wrongly. The cards come from the published files either way.</li>
+          <li data-i18n="limit_4">The help desk trusts the sites its own directory lists. It checks their files' shape, not who runs them.</li>
+          <li data-i18n="limit_5">The assistant's chat window is in English. Only the help desk's and the kit's own text is in Spanish.</li>
+          <li data-i18n="limit_6">The search understands a fixed list of words, in English and some Spanish, and one kind of help, one day and one language at a time.</li>
+        </ul>
+      </section>
+
+      <section class="desk wrap" id="desk" aria-labelledby="desk-name" tabindex="-1">
+        <div class="desk-head">
+          <p class="eyebrow" data-i18n="desk_eyebrow">The help desk</p>
+          <h2 id="desk-name">Alder Creek Help Desk</h2>
+          <p class="lede" data-i18n="lede">Free food, health care, showers, clothing and classes near you. The service cards come straight from what each organization publishes on its own site, with the date it last updated it, and the assistant is told to answer only from them.</p>
+          <p class="notice" id="sample-notice" data-i18n="sample_notice">Demo directory: the organizations here are fictional samples. Their services are not real.</p>
+        </div>
+
+        <div class="threshold" role="group" aria-labelledby="view-heading">
+          <h3 id="view-heading" class="visually-hidden" data-i18n="view_heading">Two views of this page</h3>
+          <button type="button" id="view-switch" class="view-switch" role="switch" aria-checked="false" aria-label="Show where an agent can act on this page" data-i18n-label="view_label" aria-describedby="view-caption" data-view-toggle>
+            <span class="side side-person" data-i18n="view_person">As a person sees it</span>
+            <span class="track" aria-hidden="true"><span class="knob"></span></span>
+            <span class="side side-agent" data-i18n="view_agent">As an agent can act on it</span>
+          </button>
+          <p id="view-caption" class="view-caption" data-i18n="view_caption_person">This is the help desk as a visitor sees it. Turn the switch to mark every place where an agent can act on the same page.</p>
+          <div id="published" class="published agent-only"></div>
+        </div>
+
+        <div class="layout">
+          <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading">
+            <h2 id="results-heading" data-i18n="results_heading">Services</h2>
+            <form id="search" class="search agent-mark" aria-describedby="search-help">
+              <p id="search-help" class="hint" data-i18n="search_help">Or search directly. This form uses no AI.</p>
+              <div class="fields">
+                <label><span data-i18n="label_category">What you need</span>
+                  <select name="category" id="f-category"><option value="" data-i18n="any_category">Anything</option></select>
+                </label>
+                <label><span data-i18n="label_day">Day</span>
+                  <select name="day" id="f-day"><option value="" data-i18n="any_day">Any day</option></select>
+                </label>
+                <label><span data-i18n="label_language">Language</span>
+                  <select name="language" id="f-language"><option value="" data-i18n="any_language">Any language</option></select>
+                </label>
+                <label class="check"><input type="checkbox" name="no_id" id="f-noid"> <span data-i18n="no_id">No ID needed</span></label>
+                <button type="submit" data-i18n="search">Search</button>
+              </div>
+              <p class="agent-note"><code>website_find_services</code><span data-i18n="agent_form"> sets these same four filters, and its results appear here as cards.</span></p>
+            </form>
+            <p id="results-status" class="visually-hidden" role="status"></p>
+            <div id="results">
+              <p class="empty" data-i18n="loading">Loading the organizations' published services.</p>
+            </div>
+          </section>
+
+          <section id="assistant" class="assistant agent-mark" aria-labelledby="assistant-heading">
+            <h2 id="assistant-heading" data-i18n="assistant_heading">Ask in your own words</h2>
+            <p class="hint" data-i18n="assistant_hint">Try: "Where can I get groceries on Saturday without ID? I speak Spanish."</p>
+            <p id="assistant-lang" class="hint" data-i18n="assistant_english" hidden></p>
+            <p class="agent-note"><span data-i18n="agent_chat_1">This chat runs the site's </span><code>help_desk</code><span data-i18n="agent_chat_2"> network, published in </span><code>help_desk.network.json</code><span data-i18n="agent_chat_3">, here in your browser.</span></p>
+            <p id="assistant-status" role="status">Connecting the assistant. If this message stays, use the search form instead; it needs no AI.</p>
+            <div id="agent-app">
+              <div data-ns-slot="header"></div>
+              <div data-ns-slot="chat"></div>
+              <details class="activity">
+                <summary data-i18n="activity">What the agents did</summary>
+                <div data-ns-slot="agents"></div>
+              </details>
+              <div data-ns-slot="settings"></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="orgs-section" aria-labelledby="orgs-heading">
+          <h2 id="orgs-heading" data-i18n="orgs_heading">Organizations in this directory</h2>
+          <p><span data-i18n="orgs_intro_1">Each one is its own agentic website: a page, a </span><code>services.json</code><span data-i18n="orgs_intro_2"> file, and an agent network that other sites can link to.</span></p>
+          <ul id="orgs" class="orgs"></ul>
+          <div id="skipped"></div>
+        </section>
+      </section>
+
+      <section class="band" aria-labelledby="band-line">
+        <div class="band-in wrap">
+          <h2 id="band-line" class="band-line" data-i18n="band_line">Put your pantry's hours where people and agents can find them</h2>
+          <a class="btn btn-ink btn-arrow" href="./kit/"><span data-i18n="band_cta">Open the kit</span></a>
+        </div>
       </section>
     </main>
 
-    <footer>
-      <p><a href="https://github.com/bananatruck/open-door" data-i18n="footer_source">Source code</a><span data-i18n="footer_rest"> (MIT). The agent runtime is the open agentic web reference runtime, unmodified, under the Apache License 2.0.</span></p>
+    <footer class="site-footer">
+      <div class="wrap footer-in">
+        <p class="footer-brand"><img src="./favicon.svg" alt="" width="22" height="22"> Open Door</p>
+        <p><a href="https://github.com/bananatruck/open-door" data-i18n="footer_source">Source code</a><span data-i18n="footer_rest"> (MIT). The agent runtime is the open agentic web reference runtime, unmodified, under the Apache License 2.0.</span></p>
+        <ul class="footer-links">
+          <li><a href="https://github.com/bananatruck/open-door#status" data-i18n="footer_made">How it was made</a></li>
+          <li><a href="https://github.com/bananatruck/open-door/blob/main/LICENSE" data-i18n="footer_licence">Licence</a></li>
+          <li><a href="https://github.com/bananatruck/open-door#third-party-parts" data-i18n="footer_notices">Third-party notices</a></li>
+        </ul>
+      </div>
     </footer>
   </body>
 </html>

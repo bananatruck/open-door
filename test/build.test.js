@@ -37,6 +37,24 @@ test("the build writes the hub, the kit and three organization sites, and the up
   }
 });
 
+test("every font the stylesheet asks for is built into the site, so no font is fetched from anywhere else", async () => {
+  const out = await mkdtemp(join(tmpdir(), "open-door-fonts-"));
+  try {
+    execFileSync(process.execPath, [join(ROOT, "scripts/build.mjs")], { env: { ...process.env, OUT_DIR: out }, stdio: "ignore" });
+    const css = await readFile(join(out, "styles.css"), "utf8");
+    const urls = [...css.matchAll(/url\("?([^")]+)"?\)/g)].map((m) => m[1]);
+    assert.equal(urls.length, 4);
+    for (const url of urls) {
+      assert.match(url, /^\.\/fonts\/[a-z0-9-]+\.woff2$/, "a font is a file of this site");
+      assert.ok((await stat(join(out, url))).size > 1000, url);
+    }
+    const html = await readFile(join(out, "index.html"), "utf8");
+    for (const m of html.matchAll(/<link rel="preload" href="([^"]+)"/g)) assert.ok(urls.includes(m[1]), `${m[1]} is preloaded and used`);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test("the build refuses a base URL that does not end in a slash", () => {
   assert.throws(() => execFileSync(process.execPath, [join(ROOT, "scripts/build.mjs")], {
     env: { ...process.env, OUT_DIR: join(tmpdir(), "open-door-never"), SITE_URL: "https://hub.example/desk" }, stdio: "pipe",

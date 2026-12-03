@@ -25,6 +25,9 @@
 // - the kit's download has an edit made just before the click, downloads nothing when that edit makes the
 //   form invalid, stays one organization's site when the organization is renamed while the runtime
 //   arrives, and reports a runtime file whose transfer fails, downloading on the next click;
+// - the landing page above the help desk: its headline and sample label, the hero walkthrough running the
+//   help desk's own search to the agent's view, its pause button, the link down to the help desk, a still under
+//   reduced motion, and axe in the dark theme;
 // - no page logs a console error or has a failed request.
 //
 // CHROMIUM overrides the browser path. --screenshots saves docs/screenshots/*.png.
@@ -160,9 +163,74 @@ async function main() {
       check(true, `${label}: the help desk boots the runtime and lists 3 organizations`);
       check(/scripted demo model/.test(await page.locator("#assistant-status").innerText()), `${label}: the status line says the scripted mock is in use`);
       check(await page.locator(".ns-llmbadge.mock").count() === 1, `${label}: the runtime shows its own mock badge`);
-      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "1-help-desk.png") });
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       check(width <= viewport.width, `${label}: no horizontal scrolling (${width}px wide)`);
+
+      // The landing page above the help desk, on the same route: its hero runs the help desk's own search
+      // on the sample question, as a person sees it and then as an agent can act on it, and can be paused.
+      const hero = await page.evaluate(() => ({
+        title: document.querySelector("h1")?.textContent,
+        pill: document.querySelector(".status-pill")?.textContent,
+        sample: document.querySelector("#demo .window-sample")?.textContent,
+        cta: document.querySelector("#hero-cta")?.getAttribute("href"),
+      }));
+      check(hero.title === "Find free food and care, with hours straight from the source" && hero.pill === "Runs in your browser, no account"
+        && hero.sample === "Sample directory: fictional organizations" && hero.cta === "#desk",
+        `${label}: the landing page opens on its headline, a true status line and the sample label on the product (${JSON.stringify(hero)})`);
+      const stages = [];
+      for (const stage of ["ask", "person", "agent"]) {
+        await page.waitForFunction((s) => document.querySelector("#demo")?.getAttribute("data-stage") === s, stage, { timeout: 15000 });
+        stages.push(stage);
+      }
+      const walk = await page.evaluate(() => ({
+        cards: [...document.querySelectorAll("#demo .demo-card .demo-title")].map((n) => n.textContent),
+        notes: [...document.querySelectorAll("#demo .demo-note")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null).length,
+        published: document.querySelector("#demo-published")?.textContent ?? "",
+        question: document.querySelector("#demo-typed")?.textContent,
+        ids: document.querySelectorAll("#demo [id^=card-], #proof-card [id^=card-]").length,
+        links: document.querySelectorAll("#demo a, #proof-card a").length,
+      }));
+      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "0-landing.png") });
+      check(JSON.stringify(stages) === JSON.stringify(["ask", "person", "agent"]) && JSON.stringify(walk.cards) === JSON.stringify(["Grocery pantry", "Saturday produce table"])
+        && walk.notes === 3 && /website_find_services website_show_service/.test(walk.published) && walk.question === QUESTION && walk.ids === 0 && walk.links === 0,
+        `${label}: the hero runs the help desk's search on the sample question with the published files and ends on the agent's view (${JSON.stringify(walk)})`);
+      await page.click("#demo-toggle");
+      const pausedAt = await page.locator("#demo").getAttribute("data-stage");
+      await page.waitForTimeout(4500);
+      check(pausedAt === await page.locator("#demo").getAttribute("data-stage") && await page.locator("#demo-toggle").innerText() === "Play the walkthrough",
+        `${label}: "Pause the walkthrough" stops the hero, and the button then offers to play it`);
+      await page.click("#demo-toggle");
+      await page.click("#hero-cta");
+      await page.waitForFunction(() => location.hash === "#desk");
+      const deskTop = await page.evaluate(() => /** @type {Element} */ (document.querySelector("#desk")).getBoundingClientRect().top);
+      check(deskTop >= 0 && deskTop < viewport.height / 2, `${label}: the hero's button takes the visitor to the help desk on the same page (${deskTop}px from the top)`);
+      if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "1-help-desk.png") });
+
+      // With reduced motion the hero is a still of its last frame, the agent's view, and nothing offers to pause.
+      const stillPage = await context.newPage();
+      await stillPage.emulateMedia({ reducedMotion: "reduce" });
+      await stillPage.goto(HUB);
+      await stillPage.waitForFunction(() => document.querySelectorAll("#demo .demo-card").length === 2);
+      await stillPage.waitForTimeout(4000);
+      const stillState = await stillPage.evaluate(() => ({
+        stage: document.querySelector("#demo")?.getAttribute("data-stage"),
+        toggle: /** @type {HTMLElement} */ (document.querySelector("#demo-toggle")).offsetParent !== null,
+        question: document.querySelector("#demo-typed")?.textContent,
+      }));
+      check(stillState.stage === "agent" && !stillState.toggle && stillState.question === QUESTION,
+        `${label}: with reduced motion the hero is a still of the agent's view, with no pause button (${JSON.stringify(stillState)})`);
+      await stillPage.close();
+
+      // The dark theme, from the system setting: the landing page and the help desk pass axe in it too.
+      const dark = await browser.newContext({ viewport, colorScheme: "dark" });
+      const darkPage = await dark.newPage();
+      await darkPage.goto(HUB);
+      await darkPage.waitForSelector("#ns-input");
+      await darkPage.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      check(await darkPage.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(14, 13, 12)", `${label}: the page follows a dark system setting`);
+      if (SHOTS && label === "desktop") await darkPage.screenshot({ path: join(SHOTS, "0-landing-dark.png") });
+      await axe(darkPage, `${label} landing page and help desk in the dark theme`);
+      await dark.close();
 
       // A listed site that cannot be read is skipped with a visible note, and the rest of the help desk still works.
       const broken = await context.newPage();

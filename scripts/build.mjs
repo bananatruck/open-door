@@ -27,6 +27,14 @@ function baseUrl(name, fallback) {
   return url.href;
 }
 
+/** The font files the pages use, from their @fontsource packages: only the weights and the latin subset in use. */
+export const FONTS = [
+  ["space-grotesk", "space-grotesk-latin-500-normal.woff2"],
+  ["dm-sans", "dm-sans-latin-400-normal.woff2"],
+  ["dm-sans", "dm-sans-latin-600-normal.woff2"],
+  ["jetbrains-mono", "jetbrains-mono-latin-400-normal.woff2"],
+];
+
 export const SITE_URL = baseUrl("SITE_URL", "https://bananatruck.github.io/open-door/");
 export const ORGS_URL = baseUrl("ORGS_URL", new URL("orgs/", SITE_URL).href);
 
@@ -102,6 +110,12 @@ export async function build() {
   // The hub: hand-written page files, generated agent files, the runtime and the directory.
   for (const file of ["index.html", "styles.css", "app.js", "i18n.js", "site-actions.js", "favicon.svg"]) {
     await cp(join(ROOT, "site", file), join(DIST, file));
+  }
+  for (const [pkg, file] of FONTS) {
+    await mkdir(join(DIST, "fonts"), { recursive: true });
+    await cp(join(ROOT, "node_modules", "@fontsource", pkg, "files", file), join(DIST, "fonts", file));
+    // The SIL Open Font License asks for its text to travel with the font files.
+    await cp(join(ROOT, "node_modules", "@fontsource", pkg, "LICENSE"), join(DIST, "fonts", `${pkg}-LICENSE.txt`));
   }
   // site/src is a symlink to src/ in the repository; dist gets a real copy.
   await cp(join(ROOT, "src"), join(DIST, "src"), { recursive: true });
