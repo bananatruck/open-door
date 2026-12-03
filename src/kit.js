@@ -153,3 +153,31 @@ Change the "updated" date each time, so people can see how current your hours ar
 export function kitFiles(facts, template) {
   return { ...orgSite(facts, template), "README.txt": readme(facts) };
 }
+
+/**
+ * The ZIP entries of the download: the generated files and the runtime's, all in the organization's folder.
+ * The caller passes the id and files as they were at the click, so an edit made while the runtime arrives
+ * cannot put two organizations in one archive. A runtime file that cannot be read stops the download, with
+ * its HTTP status, or null when the transfer itself failed.
+ * @param {string} id
+ * @param {Record<string, string>} files
+ * @param {string[]} runtimeFiles
+ * @param {(file: string) => Promise<Response>} fetchFile
+ * @returns {Promise<{ ok: true, entries: Array<{ name: string, data: Uint8Array | string }> } | { ok: false, file: string, status: number | null }>}
+ */
+export async function downloadEntries(id, files, runtimeFiles, fetchFile) {
+  /** @type {Array<{ name: string, data: Uint8Array | string }>} */
+  const entries = Object.entries(files).map(([name, data]) => ({ name: `${id}/${name}`, data }));
+  for (const file of runtimeFiles) {
+    let data;
+    try {
+      const response = await fetchFile(file);
+      if (!response.ok) return { ok: false, file, status: response.status };
+      data = new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return { ok: false, file, status: null };
+    }
+    entries.push({ name: `${id}/runtime/${file}`, data });
+  }
+  return { ok: true, entries };
+}

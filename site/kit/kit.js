@@ -1,6 +1,6 @@
 // The kit page: reads the form, shows every problem next to its field, previews the generated files,
 // and downloads the site as one ZIP with the runtime copied in unmodified.
-import { factsFromForm, formHours, kitFiles } from "../src/kit.js";
+import { downloadEntries, factsFromForm, formHours, kitFiles } from "../src/kit.js";
 import { nextDay } from "../src/hours.js";
 import { validateFacts } from "../src/schema.js";
 import { orgNetwork } from "../src/generate.js";
@@ -328,6 +328,8 @@ let templateError = "";
 let current = null;
 /** @type {string} */
 let currentId = "";
+/** The pending update after typing, which a download runs at once instead. */
+let updateTimer = 0;
 
 /** Say next to each day that closes earlier than it opens that it closes the next morning. @param {KitForm} form */
 function showNights(form) {
@@ -420,27 +422,29 @@ function renderFiles(files) {
 }
 
 async function downloadZip() {
+  // Check the form as it is now: an edit made within the update delay has not been checked yet.
+  clearTimeout(updateTimer);
+  update();
   if (!current || !template) return;
+  // The organization and its files at the click; an edit while the runtime arrives does not change them.
+  const id = currentId;
+  const files = current;
   const status = $("#download-status", HTMLElement);
   tx(status, "kit_collecting");
-  /** @type {Array<{ name: string, data: Uint8Array | string }>} */
-  const entries = Object.entries(current).map(([name, data]) => ({ name: `${currentId}/${name}`, data }));
-  for (const file of template.runtimeFiles) {
-    const response = await fetch(new URL(`../runtime/${file}`, import.meta.url));
-    if (!response.ok) {
-      tx(status, "kit_runtime_failed", { file, status: response.status });
-      return;
-    }
-    entries.push({ name: `${currentId}/runtime/${file}`, data: new Uint8Array(await response.arrayBuffer()) });
+  const out = await downloadEntries(id, files, template.runtimeFiles, (file) => fetch(new URL(`../runtime/${file}`, import.meta.url)));
+  if (!out.ok) {
+    if (out.status === null) tx(status, "kit_runtime_unreachable", { file: out.file });
+    else tx(status, "kit_runtime_failed", { file: out.file, status: out.status });
+    return;
   }
-  const zip = makeZip(entries);
+  const zip = makeZip(out.entries);
   const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (zip)], { type: "application/zip" }));
-  const a = el("a", "", { href: url, download: `${currentId}-site.zip` });
+  const a = el("a", "", { href: url, download: `${id}-site.zip` });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  tx(status, "kit_downloaded", { zip: `${currentId}-site.zip`, count: entries.length, kb: Math.round(zip.length / 1024) });
+  tx(status, "kit_downloaded", { zip: `${id}-site.zip`, count: out.entries.length, kb: Math.round(zip.length / 1024) });
 }
 
 const EXAMPLE = {
@@ -492,10 +496,9 @@ function setup() {
   const today = new Date();
   $("#org-updated", HTMLInputElement).value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   addService();
-  let timer = 0;
   $("#kit-form", HTMLFormElement).addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(update, 120);
+    clearTimeout(updateTimer);
+    updateTimer = window.setTimeout(update, 120);
   });
   $("#kit-form", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
   $("#add-service", HTMLButtonElement).addEventListener("click", () => {

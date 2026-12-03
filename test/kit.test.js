@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { factsFromForm, formHours, kitFiles, slugify } from "../src/kit.js";
+import { downloadEntries, factsFromForm, formHours, kitFiles, slugify } from "../src/kit.js";
 import { validateFacts } from "../src/schema.js";
 import { ROOT } from "../scripts/runtime-files.mjs";
 
@@ -156,4 +156,18 @@ test("services with the same long name get unique ids that all fit the id limit,
   assert.match(ids[9], /-10$/);
   const result = validateFacts(doc);
   assert.ok(result.ok, JSON.stringify(result.ok ? [] : result.problems));
+});
+
+test("the download's entries put every file and the runtime under one organization folder, and a failed runtime transfer is reported, not thrown", async () => {
+  const files = { "index.html": "<p>hi</p>", "services.json": "{}" };
+  /** @param {string} file */
+  const ok = async (file) => new Response(`runtime ${file}`);
+  const out = await downloadEntries("pantry", files, ["a.js", "b/c.js"], ok);
+  assert.ok(out.ok);
+  assert.deepEqual(out.entries.map((e) => e.name), ["pantry/index.html", "pantry/services.json", "pantry/runtime/a.js", "pantry/runtime/b/c.js"]);
+  assert.equal(new TextDecoder().decode(/** @type {Uint8Array} */ (out.entries[3].data)), "runtime b/c.js");
+  assert.deepEqual(await downloadEntries("pantry", files, ["a.js", "b.js"], async (file) => new Response("", { status: file === "b.js" ? 404 : 200 })), { ok: false, file: "b.js", status: 404 });
+  assert.deepEqual(await downloadEntries("pantry", files, ["a.js"], async () => { throw new TypeError("Failed to fetch"); }), { ok: false, file: "a.js", status: null });
+  const broken = new Response(new ReadableStream({ pull: (controller) => controller.error(new Error("connection reset")) }));
+  assert.deepEqual(await downloadEntries("pantry", files, ["a.js"], async () => broken), { ok: false, file: "a.js", status: null });
 });
