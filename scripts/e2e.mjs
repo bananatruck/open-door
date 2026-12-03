@@ -20,6 +20,9 @@
 // - an organization page works on its own;
 // - the kit's example downloads a ZIP that unzips into a site which the upstream builder and partner
 //   checker accept, and whose own assistant answers in the browser;
+// - the kit's download has an edit made just before the click, downloads nothing when that edit makes the
+//   form invalid, stays one organization's site when the organization is renamed while the runtime
+//   arrives, and reports a runtime file whose transfer fails, downloading on the next click;
 // - no page logs a console error or has a failed request.
 //
 // CHROMIUM overrides the browser path. --screenshots saves docs/screenshots/*.png.
@@ -482,6 +485,80 @@ async function main() {
         await page.waitForFunction(() => /Assistant connected/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
         await ask(page, "Is the fridge open on Friday?");
         check((await page.locator("#ns-msgs").innerText()).includes("Community fridge"), "the downloaded site's own assistant answers from its published facts");
+
+        // The download is taken from the form as it is at the click, and stays one organization's site.
+        const dl = await context.newPage();
+        /** @type {string[]} */
+        const dlErrors = [];
+        dl.on("pageerror", (e) => dlErrors.push(e.message));
+        await dl.goto(`${HUB}kit/`);
+        await dl.click("#example");
+        await dl.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+        /** @param {import("playwright-core").Download} download @param {string} name */
+        const zipEntries = async (download, name) => {
+          const zipFile = join(scratch, name);
+          await download.saveAs(zipFile);
+          execFileSync("unzip", ["-q", "-o", zipFile, "-d", join(scratch, name.replace(/\.zip$/, ""))]);
+          return { names: execFileSync("unzip", ["-Z1", zipFile], { encoding: "utf8" }).trim().split("\n"), dir: join(scratch, name.replace(/\.zip$/, "")) };
+        };
+        // An edit made just before the click, before the form's own update has run.
+        const [fresh] = await Promise.all([dl.waitForEvent("download"), dl.evaluate(() => {
+          const name = /** @type {HTMLInputElement} */ (document.querySelector("#org-name"));
+          name.value = "Birch Street Fridge";
+          name.dispatchEvent(new Event("input", { bubbles: true }));
+          /** @type {HTMLButtonElement} */ (document.querySelector("#download")).click();
+        })]);
+        const freshZip = await zipEntries(fresh, "fresh.zip");
+        const freshFacts = JSON.parse(await readFile(join(freshZip.dir, "birch-street-fridge", "services.json"), "utf8"));
+        check(fresh.suggestedFilename() === "birch-street-fridge-site.zip" && freshZip.names.every((n) => n.startsWith("birch-street-fridge/")) && freshFacts.org.name === "Birch Street Fridge",
+          `the kit's download has an edit made just before the click (${JSON.stringify({ file: fresh.suggestedFilename(), first: freshZip.names[0], name: freshFacts.org.name })})`);
+        const invalidDownload = dl.waitForEvent("download", { timeout: 1500 }).then(() => true, () => false);
+        await dl.evaluate(() => {
+          const name = /** @type {HTMLInputElement} */ (document.querySelector("#org-name"));
+          name.value = "";
+          name.dispatchEvent(new Event("input", { bubbles: true }));
+          /** @type {HTMLButtonElement} */ (document.querySelector("#download")).click();
+        });
+        check(!(await invalidDownload) && /to fix/.test(await dl.locator("#check").innerText()), "the kit downloads nothing when an edit just before the click makes the form invalid");
+        await dl.fill("#org-name", "Birch Street Fridge");
+        await dl.waitForFunction(() => /^Ready/.test(document.querySelector("#check")?.textContent ?? ""));
+        // The organization renamed while the runtime files are still arriving.
+        const RUNTIME_ROUTE = `${HUB}runtime/**`;
+        /** @type {() => void} */
+        let release = () => {};
+        const held = new Promise((resolve) => { release = () => resolve(undefined); });
+        /** @type {() => void} */
+        let arrived = () => {};
+        const holding = new Promise((resolve) => { arrived = () => resolve(undefined); });
+        await dl.route(RUNTIME_ROUTE, async (route) => {
+          arrived();
+          await held;
+          await route.continue();
+        });
+        const renamedDownload = dl.waitForEvent("download");
+        await dl.click("#download");
+        await holding;
+        await dl.fill("#org-name", "Cedar Lane Fridge");
+        await dl.waitForFunction(() => /cedar_lane_fridge/.test(document.querySelector("#files")?.textContent ?? ""));
+        release();
+        const renamed = await renamedDownload;
+        const renamedZip = await zipEntries(renamed, "renamed.zip");
+        const renamedStatus = await dl.locator("#download-status").innerText();
+        check(renamed.suggestedFilename() === "birch-street-fridge-site.zip" && renamedZip.names.every((n) => n.startsWith("birch-street-fridge/"))
+          && renamedZip.names.some((n) => n.startsWith("birch-street-fridge/runtime/")) && renamedStatus.includes("birch-street-fridge-site.zip"),
+          `a rename while the runtime arrives leaves the download one organization's site, named for the organization at the click (${JSON.stringify({ file: renamed.suggestedFilename(), status: renamedStatus, folders: [...new Set(renamedZip.names.map((n) => n.split("/")[0]))] })})`);
+        await dl.unroute(RUNTIME_ROUTE);
+        // A runtime file whose transfer fails.
+        await dl.route(RUNTIME_ROUTE, (route) => route.abort("failed"));
+        await dl.click("#download");
+        await dl.waitForFunction(() => /Could not fetch runtime\//.test(document.querySelector("#download-status")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+        const failedStatus = await dl.locator("#download-status").innerText();
+        check(/^Could not fetch runtime\/\S+: the connection failed\. Nothing was downloaded; try again\.$/.test(failedStatus) && dlErrors.length === 0,
+          `a runtime file that cannot be fetched is reported and leaves no uncaught error (${JSON.stringify({ failedStatus, dlErrors })})`);
+        await dl.unroute(RUNTIME_ROUTE);
+        const [retried] = await Promise.all([dl.waitForEvent("download"), dl.click("#download")]);
+        check(retried.suggestedFilename() === "cedar-lane-fridge-site.zip", "the kit's download works again on the next click once the runtime can be fetched");
+        await dl.close();
       }
       check(problems.length === 0, `${label}: no console errors or failed requests${problems.length ? `\n  ${problems.join("\n  ")}` : ""}`);
       await context.close();

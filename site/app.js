@@ -1,7 +1,7 @@
 // The help desk page: loads the directory, renders search results as cards, publishes the facade
 // that site-actions.js exposes to the agent, and boots the agent runtime.
 import { loadDirectory } from "./src/directory.js";
-import { REASONS, findServices } from "./src/search.js";
+import { REASONS, findServices, sampleScope } from "./src/search.js";
 import { CATEGORIES, COSTS, DAYS, LANGUAGES } from "./src/vocab.js";
 import { LANGS, loadLang, saveLang, translate } from "./i18n.js";
 
@@ -181,7 +181,10 @@ function render(out, by) {
       box.append(el("p", t(c.count === 1 ? "without_one" : "without_other", { label: applied ? filterLabel(applied) : c.label, count: c.count }), { class: "closest" }));
     }
   }
-  box.append(el("p", t("note") + (sites.some((s) => s.facts.org.sample) ? t("note_sample") : ""), { class: "note" }));
+  const scope = sampleScope(sites);
+  const samples = sites.filter((s) => s.facts.org.sample).map((s) => s.facts.org.name).join(", ");
+  const sampleNote = scope === "all" ? t("note_sample") : scope === "some" ? t("note_sample_some", { names: samples }) : "";
+  box.append(el("p", t("note") + sampleNote, { class: "note" }));
   announce(out.results.length ? summary.textContent : `${summary.textContent} ${t("nothing")}`);
 }
 

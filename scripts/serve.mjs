@@ -9,6 +9,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { ROOT } from "./runtime-files.mjs";
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -53,7 +54,8 @@ export function serve(root, prefix, port) {
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compared as file URLs, so a path with a space (%20 in the URL) or a Windows path still matches.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.argv[2] ?? 4173);
   const orgsPort = process.argv[3] ? Number(process.argv[3]) : null;
   const dist = join(ROOT, "dist");
