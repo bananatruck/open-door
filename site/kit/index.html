@@ -10,48 +10,55 @@
     <script type="module" src="./kit.js"></script>
   </head>
   <body>
-    <a class="skip" href="#kit-form">Skip to the form</a>
+    <a class="skip" href="#kit-form" data-i18n="kit_skip">Skip to the form</a>
     <header class="masthead">
-      <p class="brand"><img src="../favicon.svg" alt="" width="28" height="28"> Open Door</p>
-      <h1>Publish your organization</h1>
-      <p class="lede">Fill in your services and hours once. Download a complete agentic website: a plain page for people, a <code>services.json</code> file for directories, and an agent network any other agentic site can link to. Host it free on any static host. No server, no account, no AI bill.</p>
-      <p><a href="../">Back to the help desk</a></p>
+      <div class="topline">
+        <p class="brand"><img src="../favicon.svg" alt="" width="28" height="28"> Open Door</p>
+        <div class="lang-switch" role="group" aria-label="Language of this page" data-i18n-label="lang_group">
+          <button type="button" lang="en" data-lang="en" aria-pressed="true">English</button>
+          <button type="button" lang="es" data-lang="es" aria-pressed="false">Español</button>
+        </div>
+      </div>
+      <h1 data-i18n="kit_heading">Publish your organization</h1>
+      <p class="lede"><span data-i18n="kit_lede_1">Fill in your services and hours once. Download a complete agentic website: a plain page for people, a </span><code>services.json</code><span data-i18n="kit_lede_2"> file for directories, and an agent network any other agentic site can link to. Host it free on any static host. No server, no account, no AI bill.</span></p>
+      <p><a href="../" data-i18n="kit_back">Back to the help desk</a></p>
     </header>
     <main>
       <div class="layout kit-layout">
         <form id="kit-form" class="panel" novalidate>
-          <p class="hint">Fields marked * are required. Nothing you type is uploaded: the site is made and downloaded in this browser.</p>
-          <p><button type="button" id="example" class="secondary">Fill in an example</button></p>
+          <p class="hint" data-i18n="kit_required_hint">Fields marked * are required. Nothing you type is uploaded: the site is made and downloaded in this browser.</p>
+          <p class="hint" id="own-text" data-i18n="kit_own_text">What you type (names, descriptions, notes) is published exactly as you write it and is never translated, so write it in the language your visitors read.</p>
+          <p><button type="button" id="example" class="secondary" data-i18n="kit_example">Fill in an example</button></p>
           <fieldset class="group">
-            <legend>Your organization</legend>
-            <label>Name *<input id="org-name" name="name" autocomplete="organization" maxlength="80"></label>
-            <label>Short id <span class="hint-inline">(for addresses; made from the name if left empty)</span><input id="org-id" name="id" maxlength="48" spellcheck="false"></label>
-            <label>Address *<input id="org-address" name="address" autocomplete="street-address" maxlength="160"></label>
-            <label>Phone<input id="org-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
-            <label>Website<input id="org-website" name="website" type="url" maxlength="300" placeholder="https://"></label>
-            <label>Time zone of your hours *<select id="org-timezone" name="timezone"></select></label>
-            <label>Last updated *<input id="org-updated" name="updated" type="date"></label>
-            <label class="check"><input id="org-sample" name="sample" type="checkbox"> This is a test or sample, not a real organization</label>
+            <legend data-i18n="kit_org_legend">Your organization</legend>
+            <label><span data-i18n="kit_name">Name *</span><input id="org-name" name="name" autocomplete="organization" maxlength="80"></label>
+            <label><span data-i18n="kit_short_id">Short id</span> <span class="hint-inline" data-i18n="kit_short_id_hint">(for addresses; made from the name if left empty)</span><input id="org-id" name="id" maxlength="48" spellcheck="false"></label>
+            <label><span data-i18n="kit_address">Address *</span><input id="org-address" name="address" autocomplete="street-address" maxlength="160"></label>
+            <label><span data-i18n="kit_phone">Phone</span><input id="org-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+            <label><span data-i18n="kit_website">Website</span><input id="org-website" name="website" type="url" maxlength="300" placeholder="https://"></label>
+            <label><span data-i18n="kit_timezone">Time zone of your hours *</span><select id="org-timezone" name="timezone"></select></label>
+            <label><span data-i18n="kit_updated">Last updated *</span><input id="org-updated" name="updated" type="date"></label>
+            <label class="check"><input id="org-sample" name="sample" type="checkbox"> <span data-i18n="kit_sample">This is a test or sample, not a real organization</span></label>
           </fieldset>
           <div id="services"></div>
-          <p><button type="button" id="add-service" class="secondary">Add a service</button></p>
+          <p><button type="button" id="add-service" class="secondary" data-i18n="kit_add_service">Add a service</button></p>
         </form>
 
         <section class="panel output" aria-labelledby="output-heading">
-          <h2 id="output-heading">Your site</h2>
+          <h2 id="output-heading" data-i18n="kit_output_heading">Your site</h2>
           <div id="check" role="status" aria-live="polite"></div>
           <ul id="problems" class="problems"></ul>
           <p id="budget" class="hint" hidden></p>
-          <p><button type="button" id="download" disabled>Download the site (.zip)</button></p>
+          <p><button type="button" id="download" disabled data-i18n="kit_download">Download the site (.zip)</button></p>
           <p id="download-status" class="hint" role="status"></p>
-          <h3>Files</h3>
+          <h3 data-i18n="kit_files">Files</h3>
           <ul id="files" class="files"></ul>
           <div id="previews"></div>
         </section>
       </div>
     </main>
     <footer>
-      <p>The download includes the open agentic web reference runtime, unmodified, under the Apache License 2.0. <a href="https://github.com/bananatruck/open-door">Open Door source code</a> (MIT).</p>
+      <p><span data-i18n="kit_footer_1">The download includes the open agentic web reference runtime, unmodified, under the Apache License 2.0. </span><a href="https://github.com/bananatruck/open-door" data-i18n="kit_footer_link">Open Door source code</a><span data-i18n="kit_footer_2"> (MIT).</span></p>
     </footer>
   </body>
 </html>
