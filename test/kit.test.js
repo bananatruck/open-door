@@ -140,3 +140,20 @@ test("the download has the site's files and a README that names the network file
   assert.ok(files["index.html"].includes("<h1>Saint Agnès Food Shelf</h1>"));
   assert.equal(JSON.parse(files["services.json"]).org.id, "saint-agnes-food-shelf");
 });
+
+test("services with the same long name get unique ids that all fit the id limit, and a name that fits keeps its id", () => {
+  const long = "Groceries and fresh produce for nearby families"; // its id is 47 characters
+  const word = "a".repeat(48);
+  const base = form();
+  const service = base.services[1];
+  const f = { ...base, services: [...Array(10)].map(() => ({ ...service, name: long })).concat([{ ...service, name: word }, { ...service, name: word }]) };
+  const doc = factsFromForm(f);
+  const ids = doc.services.map((s) => s.id);
+  assert.equal(ids[0], slugify(long), "the first keeps the id its name gives");
+  assert.equal(ids[10], word);
+  assert.equal(new Set(ids).size, ids.length, "every id is unique");
+  for (const id of ids) assert.ok(id.length <= 48, `${id} is ${id.length} characters`);
+  assert.match(ids[9], /-10$/);
+  const result = validateFacts(doc);
+  assert.ok(result.ok, JSON.stringify(result.ok ? [] : result.problems));
+});

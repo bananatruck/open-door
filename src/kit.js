@@ -4,6 +4,7 @@
 import { DAYS } from "./vocab.js";
 import { nextDay } from "./hours.js";
 import { networkName, orgSite } from "./generate.js";
+import { LIMITS } from "./schema.js";
 
 /**
  * @typedef {{ open: string, close: string }} DayHours
@@ -51,9 +52,9 @@ const LETTERS = /** @type {Record<string, string>} */ ({ "æ": "ae", "œ": "oe",
 export function factsFromForm(form) {
   const used = new Set();
   const services = form.services.map((s) => {
-    const base = slugify(s.name) || "service";
-    let id = base;
-    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    let id = slugify(s.name, LIMITS.idLength) || "service";
+    // A repeated name gets -2, -3 and so on, its name cut shorter to leave room so the id still fits.
+    for (let n = 2; used.has(id); n++) id = `${slugify(s.name, LIMITS.idLength - `-${n}`.length) || "service"}-${n}`;
     used.add(id);
     const hours = formHours(s.days).map(({ day, open, close }) => ({ day, open, close }));
     return {
