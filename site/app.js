@@ -34,6 +34,14 @@ let lastDirectory = null;
 let resultsMessage = { key: "loading" };
 let assistantKey = "assistant_connecting";
 let lastShown = "";
+/** The partner network each listed site publishes, by site address, read from this site's own network file. */
+/** @type {Map<string, string>} */
+const partnerNetworks = new Map();
+/** What this site publishes for agents, read from its agent-manifest.json; null until read, false if it could not be. */
+/** @type {{ actions: string[], files: string[] } | null | false} */
+let published = null;
+/** "person" shows the page as a visitor sees it; "agent" marks every place an agent can act on it. */
+let view = "person";
 
 /**
  * Find an element that this page's HTML always contains.
@@ -142,6 +150,9 @@ function card(r) {
   source.append(t("published"), el("time", r.updated, { datetime: r.updated }), ": ");
   source.append(el("a", "services.json", { href: r.source }), " | ", el("a", t("its_own_site"), { href: new URL("./", r.source).href }));
   article.append(source);
+  const note = el("p", "", { class: "agent-note" });
+  note.append(el("code", "website_show_service"), t("agent_card"), el("code", `org_id ${r.org_id}`), " ", el("code", `service_id ${r.service_id}`));
+  article.append(note);
   return article;
 }
 
@@ -152,6 +163,12 @@ function card(r) {
  */
 function announce(text) {
   $("#results-status", HTMLElement).textContent = text;
+}
+
+/** The results area's message before any search: loading, loaded, or why the directory could not be loaded. */
+function messageNode() {
+  const failed = resultsMessage.key === "directory_failed";
+  return el("p", t(resultsMessage.key, resultsMessage.vars), { class: failed ? "empty error" : "empty" });
 }
 
 /** @param {SearchOutput} out @param {"agent" | "form"} by */
@@ -229,6 +246,13 @@ function renderOrgs(directory) {
     item.append(el("a", s.facts.org.name, { href: new URL("./", s.source).href }));
     item.append(t("org_line", { count: s.facts.services.length, date: s.facts.updated }));
     item.append(el("a", "services.json", { href: s.source }));
+    const network = partnerNetworks.get(new URL("./", s.source).href);
+    if (network) {
+      item.classList.add("agent-mark");
+      const note = el("p", "", { class: "agent-note" });
+      note.append(el("code", network), t("agent_org"));
+      item.append(note);
+    }
     list.append(item);
   }
   const skipped = $("#skipped", HTMLElement);
@@ -274,17 +298,87 @@ function setLanguage(next) {
   for (const button of document.querySelectorAll(".lang-switch button")) button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === lang));
   fillSelects();
   $("#assistant-status", HTMLElement).textContent = t(assistantKey);
+  setView(view);
+  renderPublished();
   if (lastDirectory) renderOrgs(lastDirectory);
   if (lastSearch) {
     render(lastSearch.out, lastSearch.by);
     if (lastShown) document.getElementById(lastShown)?.classList.add("highlight");
-  } else $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
+  } else $("#results", HTMLElement).replaceChildren(messageNode());
+}
+
+/**
+ * Show the page as a person sees it or mark where an agent can act on it. Both views have the same
+ * content; the agent view adds marks and notes, and hides nothing.
+ * @param {string} next
+ */
+function setView(next) {
+  view = next === "agent" ? "agent" : "person";
+  document.documentElement.dataset.view = view;
+  $("#view-switch", HTMLButtonElement).setAttribute("aria-checked", String(view === "agent"));
+  const caption = $("#view-caption", HTMLElement);
+  const key = view === "agent" ? "view_caption_agent" : "view_caption_person";
+  caption.setAttribute("data-i18n", key);
+  caption.textContent = t(key);
+}
+
+/** List what this site publishes for agents, as its manifest says. */
+function renderPublished() {
+  const box = $("#published", HTMLElement);
+  box.replaceChildren();
+  if (published === null) return;
+  if (published === false) {
+    box.append(el("p", t("published_failed")));
+    return;
+  }
+  /** @param {string} key @param {Node[]} items */
+  const row = (key, items) => {
+    const line = el("p");
+    line.append(el("span", t(key), { class: "published-label" }));
+    for (const item of items) line.append(" ", item);
+    box.append(line);
+  };
+  row("published_actions", published.actions.map((name) => el("code", `website_${name}`)));
+  row("published_files", published.files.map((file) => el("a", file, { href: new URL(file, base).href })));
+}
+
+/**
+ * Read what this site publishes for agents from its own agent-manifest.json and network file, so the
+ * agent view shows what is published rather than a copy that could drift from it.
+ */
+async function loadPublished() {
+  try {
+    const manifestUrl = new URL("agent-manifest.json", base).href;
+    const response = await fetch(manifestUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const manifest = await response.json();
+    const networks = /** @type {Array<{ hocon?: unknown }>} */ (Array.isArray(manifest.networks) ? manifest.networks : []);
+    const hocons = networks.map((n) => n.hocon).filter((h) => typeof h === "string");
+    const tools = manifest.actions?.agentTools;
+    published = {
+      actions: Array.isArray(tools) ? tools.filter((name) => typeof name === "string") : [],
+      files: ["agent-manifest.json", ...hocons.map((h) => new URL(h, manifestUrl).href.slice(base.length)), "directory.json"],
+    };
+    for (const hocon of hocons) {
+      const network = await (await fetch(new URL(hocon, manifestUrl).href)).json();
+      for (const link of Object.keys(network.link_labels ?? {})) {
+        const at = link.lastIndexOf("/");
+        partnerNetworks.set(link.slice(0, at + 1), link.slice(at + 1));
+      }
+    }
+  } catch (error) {
+    if (published === null) published = false;
+    console.warn("The agent view could not read this site's manifest", error);
+  }
+  renderPublished();
+  if (lastDirectory) renderOrgs(lastDirectory);
 }
 
 function setupForm() {
   for (const button of document.querySelectorAll(".lang-switch button")) {
     button.addEventListener("click", () => setLanguage(button.getAttribute("data-lang") ?? "en"));
   }
+  $("#view-switch", HTMLButtonElement).addEventListener("click", () => setView(view === "agent" ? "person" : "agent"));
   setLanguage(lang);
   const form = $("#search", HTMLFormElement);
   form.addEventListener("submit", (event) => {
@@ -310,7 +404,7 @@ async function loadAll() {
   $("#sample-notice", HTMLElement).hidden = !directory.info.sample;
   renderOrgs(directory);
   resultsMessage = { key: "loaded", vars: { count: sites.length } };
-  if (!lastSearch) $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
+  if (!lastSearch) $("#results", HTMLElement).replaceChildren(messageNode());
 }
 
 async function bootAssistant() {
@@ -341,9 +435,10 @@ const ready = loadAll().then(() => "", (error) => {
   const reason = error instanceof Error ? error.message : String(error);
   const message = `The directory could not be loaded: ${reason}.`;
   resultsMessage = { key: "directory_failed", vars: { reason } };
-  $("#results", HTMLElement).replaceChildren(el("p", t(resultsMessage.key, resultsMessage.vars), { class: "empty" }));
+  $("#results", HTMLElement).replaceChildren(messageNode());
   announce(t(resultsMessage.key, resultsMessage.vars));
   console.warn(message);
   return message;
 });
+void loadPublished();
 await bootAssistant();
