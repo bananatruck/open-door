@@ -382,3 +382,15 @@ test("a directory that mixes sample and real organizations says only some are sa
   assert.match(note, /Some organizations in this directory are fictional samples; each result's sample field says which\./);
   assert.match(findServices([first, second], {}, SATURDAY).note, /The organizations in this directory are fictional samples\./);
 });
+
+test("words the search could not use are still reported when the field that would replace them cannot be read", () => {
+  const words = (/** @type {import("../src/search.js").SearchArgs} */ args) => interpret(args, SATURDAY).ignored.map((i) => `${i.field}:${i.value}`);
+  assert.deepEqual(words({ query: "food or clothes", category: "pizza" }), ["category:pizza", "query:clothes"]);
+  assert.deepEqual(words({ query: "food or clothes", category: "clothing" }), [], "a valid category replaces the words");
+  assert.deepEqual(words({ query: "food on monday or tuesday", day: "funday" }), ["day:funday", "query:tuesday"]);
+  assert.deepEqual(words({ query: "food on monday or tuesday", day: "wed" }), []);
+  assert.deepEqual(words({ query: "food, not without id" }), ["query:without id"]);
+  assert.deepEqual(words({ query: "food, not without id", no_id: "yes" }), ["no_id:yes", "query:without id"]);
+  assert.deepEqual(words({ query: "food, not without id", no_id: true }), []);
+  assert.deepEqual(words({ query: "food, not without id", no_id: false }), []);
+});

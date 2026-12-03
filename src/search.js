@@ -300,6 +300,9 @@ export function interpret(args, clock) {
   const filters = {};
   const query = typeof args.query === "string" ? args.query : "";
   const parsed = parseQuery(query);
+  /** The filters a field the caller set, and that could be read, decides instead of the words. */
+  const replaced = new Set();
+  if (args.no_id === true || args.no_id === false) replaced.add("no_id");
 
   /**
    * @param {"category" | "day" | "language"} field
@@ -309,7 +312,10 @@ export function interpret(args, clock) {
     const given = args[field];
     if (given !== undefined && given !== null && given !== "") {
       const value = read(given);
-      if (value) return { value, from: `the ${field} field` };
+      if (value) {
+        replaced.add(field);
+        return { value, from: `the ${field} field` };
+      }
       ignored.push({ field, value: String(given), reason: `not a known ${field}` });
     }
     const fromQuery = parsed.filters[field];
@@ -340,12 +346,9 @@ export function interpret(args, clock) {
     filters.language = language.value;
     interpreted.push({ filter: "language", value: language.value, label: LANGUAGES[language.value], from: language.from });
   }
-  // What the words said but the search could not use, unless a field the caller set replaced it.
-  const given = (/** @type {string} */ kind) => {
-    const v = /** @type {Record<string, unknown>} */ (args)[kind];
-    return v !== undefined && v !== null && v !== "";
-  };
-  const unread = parsed.unread.filter((u) => !given(u.kind)).map((u) => ({ field: "query", value: u.word, reason: u.reason }));
+  // What the words said but the search could not use, unless a field the caller set, and that could be
+  // read, replaced it. A field that cannot be read replaces nothing, so the words are still reported.
+  const unread = parsed.unread.filter((u) => !replaced.has(u.kind)).map((u) => ({ field: "query", value: u.word, reason: u.reason }));
   if (args.no_id === true) {
     filters.noId = true;
     interpreted.push({ filter: "no_id", value: true, label: "No ID needed", from: "the no_id field" });
