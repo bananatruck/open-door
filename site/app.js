@@ -317,8 +317,9 @@ function setView(next) {
   document.documentElement.dataset.view = view;
   $("#view-switch", HTMLButtonElement).setAttribute("aria-checked", String(view === "agent"));
   const caption = $("#view-caption", HTMLElement);
-  caption.setAttribute("data-i18n", `view_caption_${view}`);
-  caption.textContent = t(`view_caption_${view}`);
+  const key = view === "agent" ? "view_caption_agent" : "view_caption_person";
+  caption.setAttribute("data-i18n", key);
+  caption.textContent = t(key);
 }
 
 /** List what this site publishes for agents, as its manifest says. */
