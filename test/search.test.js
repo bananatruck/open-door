@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { REASONS, findServices, interpret, normalize, parseQuery, weekday } from "../src/search.js";
+import { REASONS, findServices, interpret, normalize, parseQuery, sampleScope, weekday } from "../src/search.js";
 import { ROOT } from "../scripts/runtime-files.mjs";
 
 /** @returns {Promise<import("../src/search.js").Site[]>} */
@@ -368,4 +368,17 @@ test("a weekend is reported as two days to search one at a time, never dropped o
     assert.equal(parsed.filters.day, undefined, text);
     assert.deepEqual(parsed.unread.filter((u) => u.kind === "day").map((u) => u.reason), [REASONS.weekend], text);
   }
+});
+
+test("a directory that mixes sample and real organizations says only some are samples, and which field tells them apart", async () => {
+  const [first, second] = await samples();
+  const real = { ...second, facts: { ...second.facts, org: { ...second.facts.org, sample: false } } };
+  assert.equal(sampleScope([first, real]), "some");
+  assert.equal(sampleScope([first, second]), "all");
+  assert.equal(sampleScope([real]), "none");
+  assert.equal(sampleScope([]), "none");
+  const note = findServices([first, real], {}, SATURDAY).note;
+  assert.doesNotMatch(note, /The organizations in this directory are fictional/);
+  assert.match(note, /Some organizations in this directory are fictional samples; each result's sample field says which\./);
+  assert.match(findServices([first, second], {}, SATURDAY).note, /The organizations in this directory are fictional samples\./);
 });

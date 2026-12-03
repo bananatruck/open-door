@@ -411,6 +411,17 @@ export function match(sites, filters) {
 }
 
 /**
+ * Whether every organization, only some, or none is a fictional sample. A directory may mix them, so a
+ * real organization is never called a sample because another one is.
+ * @param {Site[]} sites
+ * @returns {"all" | "some" | "none"}
+ */
+export function sampleScope(sites) {
+  const samples = sites.filter((s) => s.facts.org.sample).length;
+  return samples === 0 ? "none" : samples === sites.length ? "all" : "some";
+}
+
+/**
  * Search the published services.
  * @param {Site[]} sites
  * @param {SearchArgs} args
@@ -448,8 +459,9 @@ export function findServices(sites, args, options = {}) {
     }
   }
   const total = sites.reduce((n, s) => n + s.facts.services.length, 0);
-  const anySample = sites.some((s) => s.facts.org.sample);
+  const scope = sampleScope(sites);
   const note = "Hours and requirements are exactly as each organization published them on its own site, with the date it last updated them. Suggest calling to confirm."
-    + (anySample ? " The organizations in this directory are fictional samples." : "");
+    + (scope === "all" ? " The organizations in this directory are fictional samples." : "")
+    + (scope === "some" ? " Some organizations in this directory are fictional samples; each result's sample field says which." : "");
   return { interpreted, ignored, results, total_services: total, closest, note };
 }
