@@ -55,7 +55,7 @@ h2 { font-size: 1.6rem; font-weight: 700; margin: 0 0 .5rem; }
 .hint { color: var(--muted); margin: 0 0 .6rem; }
 
 /* The threshold: one switch between the two views. */
-.threshold { margin: 1.75rem 0 1.5rem; padding: 1rem 0 1.1rem; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); display: grid; gap: .5rem 1.5rem; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.threshold { margin: 1.75rem 0 1.5rem; padding: 1rem 0 1.1rem; border-top: 2px solid var(--ink); display: grid; gap: .5rem 1.5rem; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .view-switch { display: inline-flex; align-items: center; gap: .75rem; margin: 0; padding: .35rem .5rem; background: transparent; color: var(--ink); border: 0; border-radius: 10px; font-family: var(--display); font-size: 1.2rem; font-weight: 700; cursor: pointer; }
 .view-switch:hover { background: var(--accent-soft); }
 .view-switch .side { padding: .2rem .45rem; border-radius: 6px; }
@@ -134,7 +134,7 @@ footer { color: var(--muted); font-size: .92rem; padding-top: 2rem; padding-bott
 :root[data-view="agent"] .orgs li { margin-bottom: .75rem; }
 :root[data-view="agent"] .published code { background: transparent; }
 :root[data-view="agent"] .card .source a:first-of-type { background: var(--lamp); color: var(--ink); padding: 0 .2rem; border-radius: 3px; }
-:root[data-view="agent"] .threshold { background: var(--wash); border-bottom-color: var(--brass); padding-inline: .75rem; margin-inline: -.75rem; }
+:root[data-view="agent"] .threshold { background: var(--wash); padding-inline: .75rem; margin-inline: -.75rem; }
 :root[data-view="agent"] .view-switch .side-person { background: transparent; color: var(--ink); }
 :root[data-view="agent"] .view-switch .side-agent { background: var(--lamp); color: var(--ink); }
 :root[data-view="agent"] .view-switch .knob { transform: translateX(1.6rem); background: var(--brass); }
@@ -147,8 +147,7 @@ footer { color: var(--muted); font-size: .92rem; padding-top: 2rem; padding-bott
   .threshold { grid-template-columns: minmax(0, 1fr); }
   .view-switch { font-size: 1.05rem; gap: .5rem; padding-inline: 0; }
   .view-switch .side { padding-inline: .3rem; }
-  .view-switch .side-person { text-align: right; }
-  .view-switch .side-agent { text-align: left; }
+  .view-switch .side { text-align: center; }
   h2 { font-size: 1.4rem; }
   .panel { padding: 1rem 1rem 1.25rem; }
   #agent-app [data-ns-slot="chat"] { min-height: 14rem; }
