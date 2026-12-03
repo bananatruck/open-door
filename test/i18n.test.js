@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LANGS, STRINGS, translate } from "../site/i18n.js";
+import { LANGS, STRINGS, problemText, translate } from "../site/i18n.js";
 import { REASONS } from "../src/search.js";
 import { CATEGORIES, COSTS, DAYS, LANGUAGES } from "../src/vocab.js";
 import { ROOT } from "../scripts/runtime-files.mjs";
@@ -25,12 +25,21 @@ test("every key of the page's text exists in every language, with the same {slot
   }
 });
 
-test("every key the page asks for exists: in the HTML, in app.js, and for each category, day, language, cost and reason", async () => {
-  const html = await readFile(join(ROOT, "site", "index.html"), "utf8");
-  const app = await readFile(join(ROOT, "site", "app.js"), "utf8");
+test("every key the pages ask for exists: in the help desk's and the kit's HTML and code, and for each category, day, language, cost and reason", async () => {
+  const read = (/** @type {string[]} */ ...path) => readFile(join(ROOT, "site", ...path), "utf8");
+  const html = (await read("index.html")) + (await read("kit", "index.html"));
+  const app = (await read("app.js")) + (await read("kit", "kit.js"));
   const used = [
     ...[...html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map((m) => m[1]),
+    ...[...app.matchAll(/\b(?:tx|txLabel)\((?:[^()]|\([^()]*\))*?, "([a-z_]+)"/g)].map((m) => m[1]),
     ...[...app.matchAll(/\bt\("([a-z_]+)"/g)].map((m) => m[1]),
+    // The kit builds these keys from a validation path or a day box at run time.
+    ...["id", "name", "address", "phone", "website", "sample"].map((f) => `kit_f_org_${f}`),
+    ...["category", "description", "cost", "eligibility", "notes"].map((f) => `kit_f_${f}`),
+    ...["kit_f_day", "kit_f_day2"].flatMap((k) => [k, `${k}_open`, `${k}_close`]),
+    "kit_opens", "kit_closes", "kit_opens_again", "kit_closes_again",
+    // Validator messages, reached through problemText (checked in the next test).
+    ...Object.keys(STRINGS.en).filter((key) => key.startsWith("msg_")),
     ...Object.keys(CATEGORIES).map((k) => `cat_${k}`),
     ...DAYS.map((d) => `day_${d}`),
     ...Object.keys(LANGUAGES).map((k) => `lang_${k}`),
@@ -50,4 +59,17 @@ test("translate fills slots and falls back to English only for a language it doe
   assert.equal(translate("es", "summary", { who: "Usted buscó", filters: "Comida", count: 2, total: 9 }), "Usted buscó: Comida. 2 de 9 servicios coinciden.");
   assert.equal(translate("fr", "search"), "Search");
   assert.throws(() => translate("en", "no_such_key"), /No text for no_such_key/);
+});
+
+test("every message the validator can give is shown in Spanish on the kit, and unchanged in English", async () => {
+  const schema = await readFile(join(ROOT, "src", "schema.js"), "utf8");
+  const messages = [...schema.matchAll(/fail\([^,]+, ("[^"]+"|`[^`]+`)\)/g)].map((m) => m[1].slice(1, -1).replace(/\$\{[^}]+\}/g, "7"));
+  messages.push("must be a JSON object.");
+  assert.ok(messages.length >= 25, `found ${messages.length} messages`);
+  for (const message of new Set(messages)) {
+    assert.equal(problemText("en", message), message);
+    assert.notEqual(problemText("es", message), message, `no Spanish for "${message}"`);
+  }
+  assert.equal(problemText("es", "must be at most 80 characters."), "debe tener como máximo 80 caracteres.");
+  assert.equal(problemText("es", "a message the table does not know"), "a message the table does not know");
 });

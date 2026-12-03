@@ -12,6 +12,9 @@
 //   not-used reasons are in Spanish, nothing of the page's own text is left in English, axe passes,
 //   and the choice is kept on reload;
 // - the kit takes a night as a closing time before the opening time, and a second opening on a day;
+// - the kit in Spanish: the help desk's choice carries to it, its labels, problems (validator messages
+//   included), night note and file list are in Spanish, axe passes, and English comes back with every
+//   entry kept;
 // - axe finds no WCAG 2 A or AA violation on this project's own markup, focus is visible, and every
 //   form control has a name;
 // - an organization page works on its own;
@@ -417,6 +420,48 @@ async function main() {
       check(hiddenBefore && /^Ready/.test(twoReady) && twoNamed === 0 && twoWidth <= viewport.width && await twoKit.locator("#s0-sat-open2").isHidden(),
         `${label}: the kit takes two openings on one day behind a checkbox, publishes both, and drops the second when the checkbox is cleared (${JSON.stringify({ hiddenBefore, twoReady, twoNamed, twoWidth })})`);
       await twoKit.close();
+
+      // The kit in Spanish, chosen on the help desk and carried to the kit through its link.
+      const esKit = await context.newPage();
+      const esKitErrors = watch(esKit);
+      await esKit.goto(HUB);
+      await esKit.waitForFunction(() => document.querySelectorAll("#orgs li").length === 3);
+      await esKit.getByRole("button", { name: "Español" }).click();
+      await esKit.getByRole("link", { name: "Publique su organización" }).click();
+      await esKit.waitForFunction(() => /cosas? que corregir/.test(document.querySelector("#check")?.textContent ?? ""));
+      const esKitHead = await esKit.evaluate(() => [document.documentElement.lang, document.title, document.querySelector("h1")?.textContent, document.querySelector(".lang-switch [aria-pressed=true]")?.textContent]);
+      const esKitProblems = await esKit.locator("#problems").innerText();
+      check(JSON.stringify(esKitHead) === JSON.stringify(["es", "Kit de Open Door - publique su organización como sitio web agéntico", "Publique su organización", "Español"])
+        && /Servicio 1, costo: elija cuánto cuesta\./.test(esKitProblems) && /Servicio 1, tipo de ayuda: elija el tipo de ayuda\./.test(esKitProblems),
+        `${label}: the language chosen on the help desk carries to the kit, which shows its problems in Spanish (${JSON.stringify({ esKitHead, esKitProblems })})`);
+      await esKit.fill("#org-phone", "llame");
+      await esKit.waitForFunction(() => /Teléfono de la organización/.test(document.querySelector("#problems")?.textContent ?? ""));
+      check(/Teléfono de la organización: solo puede tener números, espacios y \+ \( \) \. \/ -\./.test(await esKit.locator("#problems").innerText()),
+        `${label}: a validator message that has no plainer wording is shown in Spanish too`);
+      await esKit.getByRole("button", { name: "Llenar con un ejemplo" }).click();
+      await esKit.waitForFunction(() => /^Listo/.test(document.querySelector("#check")?.textContent ?? ""));
+      await esKit.getByLabel("Algunos días abren dos veces").check();
+      await esKit.getByLabel("Viernes, apertura").fill("20:00");
+      await esKit.getByLabel("Viernes, cierre").fill("06:00");
+      await esKit.getByLabel("Sábado, segunda apertura").fill("16:00");
+      await esKit.getByLabel("Sábado, segundo cierre").fill("19:00");
+      await esKit.waitForFunction(() => /"open": "16:00"/.test(document.querySelector("#previews pre")?.textContent ?? ""));
+      const esNight = await esKit.locator("#s0-fri-night").innerText();
+      const esOwn = await esKit.locator("#own-text").innerText();
+      const esUntranslated = await esKit.evaluate(() => [...document.querySelectorAll("[data-i18n]")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null || n.tagName === "OPTION")
+        .map((n) => n.textContent ?? "").filter((text) => /\b(the|and|your|to|opens|closes|service|files|choose|name)\b/i.test(text) && !/services\.json/.test(text)));
+      const esKitNamed = (await unnamedControls(esKit, "#kit-form")).length;
+      const esKitWidth = await esKit.evaluate(() => document.documentElement.scrollWidth);
+      check(esNight === "cierra el sábado por la mañana" && /nunca se traduce/.test(esOwn) && esUntranslated.length === 0 && esKitNamed === 0 && esKitWidth <= viewport.width,
+        `${label}: the kit in Spanish has Spanish labels, night note and file list, says the organization's own text is not translated, names every control and fits the screen (${JSON.stringify({ esNight, esUntranslated, esKitNamed, esKitWidth })})`);
+      await axe(esKit, `${label} kit in Spanish`);
+      await esKit.getByRole("button", { name: "English" }).click();
+      const enAgain = await esKit.evaluate(() => [document.documentElement.lang, document.querySelector("#check")?.textContent, document.querySelector("#s0-fri-night")?.textContent,
+        /** @type {HTMLInputElement} */ (document.querySelector("#org-name")).value, /** @type {HTMLInputElement} */ (document.querySelector("#s0-sat-open2")).value]);
+      check(enAgain[0] === "en" && /^Ready/.test(enAgain[1] ?? "") && enAgain[2] === "closes Saturday morning" && enAgain[3] === "Maple Avenue Community Fridge" && enAgain[4] === "16:00",
+        `${label}: switching the kit back to English keeps everything typed (${JSON.stringify(enAgain)})`);
+      check(esKitErrors.length === 0, `${label}: the help desk and kit in Spanish log no error (${JSON.stringify(esKitErrors)})`);
+      await esKit.close();
       await axe(page, `${label} kit`);
       if (SHOTS && label === "desktop") await page.screenshot({ path: join(SHOTS, "4-kit.png") });
       if (label === "desktop") {
