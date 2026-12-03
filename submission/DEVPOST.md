@@ -19,6 +19,7 @@ The open agentic web fits this exactly: a static site can publish an agent netwo
   `show_service` scrolls to and highlights a card.
   For a follow-up about one organization, the agent calls that organization's own published network, which the runtime loads from its site and runs in the visitor's browser.
 - A plain search form gives the same results with no AI at all.
+- One switch at the top shows the same page as an agent can act on it: the search form, each card, the chat and each organization's network are marked with the action or file an agent uses there, and the actions and files are read from the site's own `agent-manifest.json`.
 - A search can ask what is open now, on each organization's own clock, and an overnight opening counts in the hours after midnight.
 - The help desk's and the kit's own text switches between English and Spanish, and the choice carries from one to the other.
 - The three sample organizations are fictional and every page says so.
@@ -44,7 +45,7 @@ With your own key in AI model settings a real model runs the same agents.
 
 - The kit's download passes the partner's own builder and partner checker, unmodified, and its assistant answers in the browser.
 - Facts reach the page through deterministic code from the organization's own file, so the cards are right even if a model's wording is not.
-- 106 unit and integration tests and 127 browser checks, all run in CI.
+- 106 unit and integration tests and 137 browser checks, all run in CI.
 
 ## What we learned
 

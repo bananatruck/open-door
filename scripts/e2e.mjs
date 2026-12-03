@@ -17,6 +17,8 @@
 //   entry kept;
 // - axe finds no WCAG 2 A or AA violation on this project's own markup, focus is visible, and every
 //   form control has a name;
+// - the view switch marks where an agent can act (form, cards, chat, organization networks), lists the
+//   actions and files from the site's manifest, passes axe, and is in Spanish when the page is;
 // - an organization page works on its own;
 // - the kit's example downloads a ZIP that unzips into a site which the upstream builder and partner
 //   checker accept, and whose own assistant answers in the browser;
@@ -345,6 +347,37 @@ async function main() {
       await page.focus("#f-category");
       const outline = await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.activeElement)).outlineStyle);
       check(outline !== "none", `${label}: keyboard focus is visible (${outline})`);
+
+      // The two views: the switch marks every place an agent can act on the same page, and hides nothing.
+      const textBefore = await page.locator("#results").innerText();
+      await page.click("[data-view-toggle]");
+      const agentView = await page.evaluate(() => ({
+        view: document.documentElement.dataset.view,
+        checked: document.querySelector("[data-view-toggle]")?.getAttribute("aria-checked"),
+        notes: [...document.querySelectorAll(".agent-note")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null).map((n) => n.textContent ?? ""),
+        published: document.querySelector("#published")?.textContent ?? "",
+      }));
+      const textAfter = await page.locator("#results").innerText();
+      check(agentView.view === "agent" && agentView.checked === "true"
+        && agentView.notes.length === 7
+        && agentView.notes.some((n) => /^website_find_services sets these same four filters/.test(n))
+        && agentView.notes.some((n) => /^website_show_service can highlight this card with org_id linden-street-pantry service_id /.test(n))
+        && ["linden_street_pantry", "eastgate_free_clinic", "riverside_commons"].every((net) => agentView.notes.some((n) => n.startsWith(`${net} is this organization's own agent network`)))
+        && /website_find_services website_show_service/.test(agentView.published) && /agent-manifest\.json help_desk\.network\.json directory\.json/.test(agentView.published)
+        && textAfter.startsWith(textBefore.split("\n")[0]),
+        `${label}: the agent view marks the form, both cards, the chat and the 3 organization networks, and lists the actions and files from the manifest (${JSON.stringify(agentView)})`);
+      const agentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(agentWidth <= viewport.width, `${label}: the agent view has no horizontal scrolling (${agentWidth}px wide)`);
+      await axe(page, `${label} help desk in the agent view`);
+      await page.getByRole("button", { name: "Español" }).click();
+      const esNotes = await page.evaluate(() => [...document.querySelectorAll(".agent-note, #published, #view-caption")].filter((n) => /** @type {HTMLElement} */ (n).offsetParent !== null)
+        .map((n) => (n.textContent ?? "").replace(/\S*(_|\.json)\S*/g, "")).filter((text) => /\b(the|and|your|search|services|organization|agent can)\b/i.test(text)));
+      check(esNotes.length === 0 && await page.locator("[data-view-toggle]").getAttribute("aria-label") === "Mostrar dónde puede actuar un agente en esta página",
+        `${label}: in Spanish the agent view's notes are in Spanish (${JSON.stringify(esNotes)})`);
+      await page.getByRole("button", { name: "English" }).click();
+      await page.click("[data-view-toggle]");
+      check(await page.evaluate(() => document.documentElement.dataset.view) === "person" && await page.locator(".agent-note:visible").count() === 0,
+        `${label}: the switch turns the agent view off again`);
 
       // An organization's own site.
       await page.goto(`${ORGS}linden-street-pantry/`);
