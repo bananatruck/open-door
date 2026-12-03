@@ -79,7 +79,7 @@ Without `ORGS_URL` they are built under the help desk, as on GitHub Pages, and t
 | `npm run lint` | ESLint on this project's code. |
 | `npm run typecheck` | `tsc --checkJs` with `strict` on this project's code. |
 | `npm test` | 98 unit and integration tests with the Node test runner: schema, search, opening hours, directory (including real HTTP sites that stall), the page's English and Spanish text, generator (including the runtime's own validator), kit, ZIP (against the system `unzip` and Python's `zipfile`), the local server, build (including the upstream builder) and the drift lock. |
-| `npm run e2e` | 122 browser checks in Chromium at 1440 by 900 and 390 by 844 (one at 320 wide), described at the top of `scripts/e2e.mjs`, including the upstream partner checker on every organization and on the kit's download, axe (WCAG 2 A and AA) on every page, and no console errors or failed requests. |
+| `npm run e2e` | 122 browser checks in Chromium at 1440 by 900 and 390 by 844 (one at 320 wide), described at the top of `scripts/e2e.mjs`, including the upstream partner checker on every organization and on the kit's download, axe (WCAG 2 A and AA) on every page, and no console errors or failed requests. It needs Chromium: run `npx playwright-core install chromium` once, or set `CHROMIUM` to the path of an installed Chromium. |
 | `npm run check-upstream` | The vendored files equal the pinned upstream commit. |
 
 ## Limits
