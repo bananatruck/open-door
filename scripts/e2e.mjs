@@ -196,10 +196,14 @@ async function main() {
         `${label}: the hero runs the help desk's search on the sample question with the published files and ends on the agent's view (${JSON.stringify(walk)})`);
       await page.click("#demo-toggle");
       const pausedAt = await page.locator("#demo").getAttribute("data-stage");
-      await page.waitForTimeout(4500);
-      check(pausedAt === await page.locator("#demo").getAttribute("data-stage") && await page.locator("#demo-toggle").innerText() === "Play the walkthrough",
-        `${label}: "Pause the walkthrough" stops the hero, and the button then offers to play it`);
+      // Longer than the longest stage (6400 ms in site/app.js), so a walkthrough whose timer kept running while paused would have moved on.
+      await page.waitForTimeout(7000);
+      const heldAt = await page.locator("#demo").getAttribute("data-stage");
+      const offersPlay = await page.locator("#demo-toggle").innerText() === "Play the walkthrough";
       await page.click("#demo-toggle");
+      const resumed = await page.waitForFunction((s) => document.querySelector("#demo")?.getAttribute("data-stage") !== s, pausedAt, { timeout: 15000 }).then(() => true, () => false);
+      check(pausedAt === heldAt && offersPlay && resumed,
+        `${label}: "Pause the walkthrough" holds the hero on its stage for longer than a stage lasts, the button then offers to play it, and playing moves it on (${pausedAt}, ${heldAt}, ${resumed})`);
       await page.click("#hero-cta");
       await page.waitForFunction(() => location.hash === "#desk");
       const deskTop = await page.evaluate(() => /** @type {Element} */ (document.querySelector("#desk")).getBoundingClientRect().top);
