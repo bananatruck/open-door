@@ -15,7 +15,7 @@ import { ROOT } from "./runtime-files.mjs";
 const TYPES = /** @type {Record<string, string>} */ ({
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
-  ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".hocon": "text/plain; charset=utf-8", ".png": "image/png",
+  ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".hocon": "text/plain; charset=utf-8", ".png": "image/png", ".woff2": "font/woff2",
 });
 
 /**

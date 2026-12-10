@@ -300,6 +300,7 @@ function setLanguage(next) {
   $("#assistant-status", HTMLElement).textContent = t(assistantKey);
   setView(view);
   renderPublished();
+  renderLanding();
   if (lastDirectory) renderOrgs(lastDirectory);
   if (lastSearch) {
     render(lastSearch.out, lastSearch.by);
@@ -322,9 +323,18 @@ function setView(next) {
   caption.textContent = t(key);
 }
 
-/** List what this site publishes for agents, as its manifest says. */
+/** List what this site publishes for agents, as its manifest says: in the agent view, and on the landing page. */
 function renderPublished() {
-  const box = $("#published", HTMLElement);
+  fillPublished($("#published", HTMLElement), true);
+  fillPublished($("#proof-published", HTMLElement), true);
+  fillPublished($("#demo-published", HTMLElement), false);
+}
+
+/**
+ * @param {HTMLElement} box
+ * @param {boolean} links whether the files are links; the hero's copy is a picture of the page and links nowhere
+ */
+function fillPublished(box, links) {
   box.replaceChildren();
   if (published === null) return;
   if (published === false) {
@@ -339,7 +349,134 @@ function renderPublished() {
     box.append(line);
   };
   row("published_actions", published.actions.map((name) => el("code", `website_${name}`)));
-  row("published_files", published.files.map((file) => el("a", file, { href: new URL(file, base).href })));
+  row("published_files", published.files.map((file) => links ? el("a", file, { href: new URL(file, base).href }) : el("code", file)));
+}
+
+/**
+ * A copy of a card for the landing page: the same card the help desk renders, without its id (so the
+ * agent's show_service never finds it), without links (it is a picture of the page, kept out of the tab
+ * order), and with its agent note under its own class (so the help desk's agent view does not count it).
+ * @param {Result} r
+ */
+function landingCard(r) {
+  const node = card(r);
+  node.removeAttribute("id");
+  node.removeAttribute("tabindex");
+  node.className = "demo-card";
+  for (const a of node.querySelectorAll("a")) a.replaceWith(el("span", a.textContent ?? "", { class: "demo-link" }));
+  const title = node.querySelector("h3");
+  if (title) title.replaceWith(el("p", title.textContent ?? "", { class: "demo-title" }));
+  for (const n of node.querySelectorAll(".agent-note")) n.className = "demo-note";
+  return node;
+}
+
+/**
+ * The hero's walkthrough. It runs the help desk's own search over the published sample files on the
+ * sample question, and shows the result as a person sees it and then as an agent can act on it.
+ * "ask" types the question, "person" shows the cards, "agent" marks where an agent acts and ends the loop.
+ */
+const STAGES = /** @type {const} */ (["ask", "person", "agent"]);
+/** @type {Record<string, number>} */
+const STAGE_MS = { ask: 3400, person: 3600, agent: 6400 };
+/** @type {typeof STAGES[number]} */
+let demoStage = "agent";
+let demoPaused = false;
+let demoTimer = 0;
+let typeTimer = 0;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Fill the walkthrough and the first proof from the loaded directory, in the page's language. */
+function renderLanding() {
+  const result = $("#demo-result", HTMLElement);
+  const proof = $("#proof-card", HTMLElement);
+  if (!lastDirectory) {
+    result.replaceChildren(messageNode());
+    proof.replaceChildren(messageNode());
+    return;
+  }
+  const out = findServices(sites, { query: t("demo_question") }, { timeZone });
+  const filters = out.interpreted.map(filterLabel).join(", ") || t("no_filters");
+  const cards = el("div", "", { class: "demo-cards" });
+  out.results.forEach((r, i) => {
+    const node = landingCard(r);
+    if (i === 0) node.classList.add("demo-shown");
+    cards.append(node);
+  });
+  const scope = sampleScope(sites);
+  const sampleNote = scope === "all" ? t("note_sample") : "";
+  result.replaceChildren(
+    el("p", t("summary", { who: t("demo_searched"), filters, count: out.results.length, total: out.total_services }), { class: "summary" }),
+    cards,
+    el("p", t("note") + sampleNote, { class: "note" }),
+  );
+  proof.replaceChildren(...(out.results[0] ? [landingCard(out.results[0])] : []));
+  showTyped();
+}
+
+/** The question in the hero, whole, or typed so far in the "ask" stage. */
+function showTyped() {
+  const typed = $("#demo-typed", HTMLElement);
+  clearInterval(typeTimer);
+  const question = t("demo_question");
+  if (demoStage !== "ask" || reducedMotion.matches) {
+    typed.textContent = question;
+    return;
+  }
+  // Go on from what is typed already, so a paused question resumes where it stopped.
+  const current = typed.textContent ?? "";
+  let shown = question.startsWith(current) ? current.length : 0;
+  typed.textContent = question.slice(0, shown);
+  if (demoPaused || shown >= question.length) return;
+  typeTimer = window.setInterval(() => {
+    shown += 1;
+    typed.textContent = question.slice(0, shown);
+    if (shown >= question.length) clearInterval(typeTimer);
+  }, Math.floor((STAGE_MS.ask - 900) / question.length));
+}
+
+/** @param {typeof STAGES[number]} stage */
+function setDemoStage(stage) {
+  demoStage = stage;
+  $("#demo", HTMLElement).dataset.stage = stage;
+  if (stage === "ask") $("#demo-typed", HTMLElement).textContent = "";
+  showTyped();
+}
+
+function scheduleDemo() {
+  clearTimeout(demoTimer);
+  if (demoPaused || reducedMotion.matches) return;
+  demoTimer = window.setTimeout(() => {
+    setDemoStage(STAGES[(STAGES.indexOf(demoStage) + 1) % STAGES.length]);
+    scheduleDemo();
+  }, STAGE_MS[demoStage]);
+}
+
+/** Start the walkthrough, or show its last frame, the agent's view, as a still when motion is reduced. */
+function startDemo() {
+  const toggle = $("#demo-toggle", HTMLButtonElement);
+  clearTimeout(demoTimer);
+  if (reducedMotion.matches) {
+    toggle.hidden = true;
+    setDemoStage("agent");
+    return;
+  }
+  toggle.hidden = false;
+  if (!demoPaused) setDemoStage("ask");
+  scheduleDemo();
+}
+
+function setupDemo() {
+  const toggle = $("#demo-toggle", HTMLButtonElement);
+  toggle.addEventListener("click", () => {
+    demoPaused = !demoPaused;
+    const key = demoPaused ? "demo_play" : "demo_pause";
+    toggle.setAttribute("data-i18n", key);
+    toggle.textContent = t(key);
+    $("#demo", HTMLElement).dataset.paused = String(demoPaused);
+    showTyped();
+    scheduleDemo();
+  });
+  reducedMotion.addEventListener("change", startDemo);
 }
 
 /**
@@ -401,10 +538,12 @@ async function loadAll() {
   timeZone = directory.info.timezone;
   lastDirectory = directory;
   $("#desk-name", HTMLElement).textContent = directory.info.name;
+  $("#demo-desk", HTMLElement).textContent = directory.info.name;
   $("#sample-notice", HTMLElement).hidden = !directory.info.sample;
   renderOrgs(directory);
   resultsMessage = { key: "loaded", vars: { count: sites.length } };
   if (!lastSearch) $("#results", HTMLElement).replaceChildren(messageNode());
+  renderLanding();
 }
 
 async function bootAssistant() {
@@ -430,15 +569,18 @@ async function bootAssistant() {
   show,
 };
 setupForm();
+setupDemo();
 /** Resolves to "" once the directory is loaded, or to the message saying why it could not be. */
 const ready = loadAll().then(() => "", (error) => {
   const reason = error instanceof Error ? error.message : String(error);
   const message = `The directory could not be loaded: ${reason}.`;
   resultsMessage = { key: "directory_failed", vars: { reason } };
   $("#results", HTMLElement).replaceChildren(messageNode());
+  renderLanding();
   announce(t(resultsMessage.key, resultsMessage.vars));
   console.warn(message);
   return message;
 });
+void ready.then(startDemo);
 void loadPublished();
 await bootAssistant();
