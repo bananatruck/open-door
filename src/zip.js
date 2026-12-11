@@ -71,7 +71,7 @@ export function makeZip(files, date = new Date()) {
 
     const entry = new DataView(new ArrayBuffer(46));
     entry.setUint32(0, 0x02014b50, true);
-    entry.setUint16(4, 20, true); // made by
+    entry.setUint16(4, (3 << 8) | 20, true); // made by: Unix, ZIP 2.0, so unzip keeps the UTF-8 names as they are
     entry.setUint16(6, 20, true);
     entry.setUint16(8, 0x0800, true);
     entry.setUint16(10, 0, true);
@@ -81,6 +81,7 @@ export function makeZip(files, date = new Date()) {
     entry.setUint32(20, data.length, true);
     entry.setUint32(24, data.length, true);
     entry.setUint16(28, name.length, true);
+    entry.setUint32(38, (0o100644 << 16) >>> 0, true); // external attributes: regular file, rw-r--r--
     entry.setUint32(42, offset, true);
     central.push(new Uint8Array(entry.buffer), name);
     offset += 30 + name.length + data.length;
