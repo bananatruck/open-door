@@ -11,10 +11,17 @@ test("crc32 matches the standard check value", () => {
   assert.equal(crc32(new Uint8Array()), 0);
 });
 
-test("the same files and date give the same bytes", () => {
+test("the same files and date give the same bytes, each entry marked as a Unix file", () => {
   const date = new Date("2026-12-01T12:00:00Z");
   const files = [{ name: "a.txt", data: "hello" }];
-  assert.deepEqual(makeZip(files, date), makeZip(files, date));
+  const zip = makeZip(files, date);
+  assert.deepEqual(zip, makeZip(files, date));
+  // Marked as made on Unix, so unzip does not re-encode the UTF-8 names as an MS-DOS code page.
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const central = 30 + "a.txt".length + "hello".length;
+  assert.equal(view.getUint32(central, true), 0x02014b50);
+  assert.equal(view.getUint16(central + 4, true) >> 8, 3, "version made by: Unix");
+  assert.equal(view.getUint32(central + 38, true) >>> 16, 0o100644, "external attributes: regular file, rw-r--r--");
 });
 
 test("refuses unsafe or duplicate names", () => {
@@ -33,8 +40,11 @@ test("the system unzip reads every file back unchanged, including UTF-8 names an
       { name: "bin.dat", data: binary },
     ], new Date("2026-12-01T12:00:00Z"));
     await writeFile(join(dir, "site.zip"), zip);
-    execFileSync("unzip", ["-tq", join(dir, "site.zip")]);
-    execFileSync("unzip", ["-q", join(dir, "site.zip"), "-d", join(dir, "out")]);
+    // A UTF-8 locale is what most Linux desktops run; Debian's unzip there re-encodes names from
+    // archives marked as made on MS-DOS, so "café.txt" would come out as mojibake.
+    const env = { ...process.env, LC_ALL: "C.UTF-8", LANG: "C.UTF-8" };
+    execFileSync("unzip", ["-tq", join(dir, "site.zip")], { env });
+    execFileSync("unzip", ["-q", join(dir, "site.zip"), "-d", join(dir, "out")], { env });
     assert.equal(await readFile(join(dir, "out/index.html"), "utf8"), "<p>Hola, señora</p>");
     assert.equal(await readFile(join(dir, "out/runtime/generated/x.js"), "utf8"), "export {};\n");
     assert.equal(await readFile(join(dir, "out/café.txt"), "utf8"), "ok");
